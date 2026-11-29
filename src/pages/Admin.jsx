@@ -195,6 +195,7 @@ function Admin() {
   const [emAltaVotos, setEmAltaVotos] = useState([])
   const [capasAtuais, setCapasAtuais] = useState({})
   const [janela, setJanela] = useState("7")
+  const [visitas, setVisitas] = useState([])
 
   // Aba "Adicionar musical"
   const [formNovo, setFormNovo] = useState({ programaDigital: "" })
@@ -224,6 +225,31 @@ function Admin() {
   useEffect(() => {
     onAuthStateChanged(auth, (user) => setUsuario(user))
   }, [])
+
+  async function buscarVisitas() {
+    const [snap, indice] = await Promise.all([
+      getDocs(collection(db, "visitas")),
+      lerIndiceHome()
+    ])
+    const porId = {}
+    if (indice) indice.itens.forEach(it => { porId[it.id] = it })
+    setVisitas(
+      snap.docs
+        .map(d => ({
+          musicalId: d.id,
+          total: Number(d.data().total) || 0,
+          titulo: porId[d.id]?.titulo || d.id,
+          capa: porId[d.id]?.capa || ""
+        }))
+        .sort((a, b) => b.total - a.total)
+    )
+  }
+
+  async function recarregarVisitas() {
+    setCarregando(true)
+    try { await buscarVisitas() } catch (e) { console.error("Erro ao carregar visitas:", e) }
+    setCarregando(false)
+  }
 
   async function carregarAba(qual) {
     if (carregadas.has(qual)) return
@@ -271,6 +297,8 @@ function Admin() {
           indice.itens.forEach(it => { mapaCapas[it.id] = it.capa || "" })
         }
         setCapasAtuais(mapaCapas)
+      } else if (qual === "visitas") {
+        await buscarVisitas()
       } else if (qual === "entidades") {
         const snap = await getDocs(collection(db, "entidades"))
         setEntidades(snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.nome || "").localeCompare(b.nome || "")))
@@ -1256,6 +1284,9 @@ async function fazerUploadCapaNovo(arquivo) {
         <button onClick={() => trocarAba("emalta")} className={aba === "emalta" ? "btn-comentar" : "btn-sair"}>
           🔥 Em alta
         </button>
+        <button onClick={() => trocarAba("visitas")} className={aba === "visitas" ? "btn-comentar" : "btn-sair"}>
+          Visitas
+        </button>
         <button onClick={() => trocarAba("entidades")} className={aba === "entidades" ? "btn-comentar" : "btn-sair"}>
           🎭 Entidades {carregadas.has("entidades") && entidades.length > 0 && `(${entidades.length})`}
         </button>
@@ -1640,6 +1671,43 @@ async function fazerUploadCapaNovo(arquivo) {
                 <button className="btn-comentar" onClick={() => navigate(`/musical/${m.musicalId}`)} style={{ flexShrink: 0 }}>Ver</button>
               </div>
             ))
+          )}
+        </>
+      ) : aba === "visitas" ? (
+        <>
+          <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "16px", flexWrap: "wrap" }}>
+            <p style={{ fontSize: "13px", color: "#888", margin: 0, flex: 1, minWidth: "220px", lineHeight: "1.5" }}>
+              Quantas vezes a página de cada musical foi aberta (cada F5 conta). Visitas de admins não entram. Visível só para admins.
+            </p>
+            <button className="btn-sair" onClick={recarregarVisitas}>Atualizar</button>
+          </div>
+          {visitas.length === 0 ? (
+            <p style={{ color: "#888" }}>Nenhuma visita registrada ainda.</p>
+          ) : (
+            <>
+              <p style={{ fontSize: "14px", fontWeight: "600", marginBottom: "16px" }}>
+                {visitas.reduce((s, v) => s + v.total, 0).toLocaleString("pt-BR")} visitas em {visitas.length} {visitas.length === 1 ? "musical" : "musicais"}
+              </p>
+              {visitas.map((m, i) => (
+                <div key={m.musicalId} style={{ background: "#fff", border: "1px solid #e8e8e4", borderRadius: "12px", padding: "16px", marginBottom: "12px", display: "flex", alignItems: "center", gap: "16px" }}>
+                  <span style={{ fontFamily: "var(--fonte-titulo)", fontSize: "22px", fontWeight: "700", color: "#b8960a", width: "36px", textAlign: "center", flexShrink: 0 }}>{i + 1}</span>
+                  {m.capa ? (
+                    <img src={m.capa} alt={m.titulo} style={{ width: "48px", height: "64px", objectFit: "cover", borderRadius: "4px", flexShrink: 0 }} />
+                  ) : (
+                    <div style={{ width: "48px", height: "64px", background: "#1a1a1a", borderRadius: "4px", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                      <span style={{ color: "#F5C518", fontSize: "8px", textAlign: "center", padding: "4px" }}>{m.titulo}</span>
+                    </div>
+                  )}
+                  <div style={{ flex: 1 }}>
+                    <p style={{ fontFamily: "var(--fonte-titulo)", fontSize: "16px", fontWeight: "700", marginBottom: "4px" }}>{m.titulo}</p>
+                    <p style={{ fontSize: "13px", color: "#888" }}>
+                      {m.total.toLocaleString("pt-BR")} {m.total === 1 ? "visita" : "visitas"}
+                    </p>
+                  </div>
+                  <button className="btn-comentar" onClick={() => navigate(`/musical/${m.musicalId}`)} style={{ flexShrink: 0 }}>Ver</button>
+                </div>
+              ))}
+            </>
           )}
         </>
       ) : aba === "entidades" ? (

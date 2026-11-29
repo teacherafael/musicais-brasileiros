@@ -224,6 +224,18 @@ function Musical() {
     buscarMusical()
   }, [id])
 
+  // Contador de visitas (aparece só na aba "Visitas" do /admin).
+  // Admins não contam. O ref impede contar duas vezes a mesma abertura da página.
+  const visitaContadaRef = useRef(null)
+  useEffect(() => {
+    if (!authResolved || !musical || musical.id !== id) return
+    if (musical.arquivado === true || ehAdmin(usuario)) return
+    if (visitaContadaRef.current === id) return
+    visitaContadaRef.current = id
+    setDoc(doc(db, "visitas", id), { total: increment(1) }, { merge: true })
+      .catch(e => console.error("visitas", e))
+  }, [authResolved, musical, id, usuario])
+
   useEffect(() => {
     async function buscarEstados() {
       if (!usuario) return
