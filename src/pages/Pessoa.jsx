@@ -6,6 +6,10 @@ import { ADMINS } from "../admins"
 import { useParams, useNavigate } from "react-router-dom"
 import ALIASES from "../aliases.json"
 import { lerIndiceHome } from "../indiceHome"
+import {
+  FaInstagram, FaTiktok, FaFacebookF, FaXTwitter, FaLinkedinIn,
+  FaYoutube, FaSpotify, FaThreads, FaGlobe, FaEnvelope, FaLink
+} from "react-icons/fa6"
 
 // Mapeamento de aliases para nome canônico
 // Chave: nome antigo (lowercase), Valor: nome atual (como aparece nos créditos)
@@ -15,7 +19,133 @@ const normalizar = (texto) =>
   (texto || "")
     .toLowerCase()
     .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[̀-ͯ]/g, "")
+
+// Redes sociais: ícone, cor e nome de cada uma. Rede nova = uma linha aqui.
+// "fundo" é o círculo do ícone abaixo da foto; "cor" é o ícone pequeno nos links externos.
+const GRADIENTE_INSTAGRAM = "linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%)"
+const REDES = {
+  instagram: { nome: "Instagram", Icone: FaInstagram, fundo: GRADIENTE_INSTAGRAM, cor: "#E4405F" },
+  tiktok: { nome: "TikTok", Icone: FaTiktok, fundo: "#000000", cor: "#000000" },
+  facebook: { nome: "Facebook", Icone: FaFacebookF, fundo: "#1877F2", cor: "#1877F2" },
+  x: { nome: "X", Icone: FaXTwitter, fundo: "#000000", cor: "#000000" },
+  linkedin: { nome: "LinkedIn", Icone: FaLinkedinIn, fundo: "#0A66C2", cor: "#0A66C2" },
+  youtube: { nome: "YouTube", Icone: FaYoutube, fundo: "#FF0000", cor: "#FF0000" },
+  spotify: { nome: "Spotify", Icone: FaSpotify, fundo: "#1DB954", cor: "#1DB954" },
+  threads: { nome: "Threads", Icone: FaThreads, fundo: "#000000", cor: "#000000" }
+}
+
+// Domínio do link externo -> rede, pra escolher o ícone automaticamente
+const DOMINIOS = [
+  ["youtube.com", "youtube"], ["youtu.be", "youtube"],
+  ["tiktok.com", "tiktok"], ["instagram.com", "instagram"],
+  ["facebook.com", "facebook"], ["fb.com", "facebook"],
+  ["x.com", "x"], ["twitter.com", "x"],
+  ["linkedin.com", "linkedin"], ["spotify.com", "spotify"],
+  ["threads.net", "threads"], ["threads.com", "threads"]
+]
+const redeDoLink = (url) => {
+  let host = ""
+  try {
+    host = new URL(url.startsWith("http") ? url : "https://" + url).hostname.replace(/^www\./, "").toLowerCase()
+  } catch {
+    return null
+  }
+  const achado = DOMINIOS.find(([d]) => host === d || host.endsWith("." + d))
+  return achado ? REDES[achado[1]] : null
+}
+
+// Aceita @usuario, usuario ou URL completa e devolve só o usuário
+const soHandle = (valor) => {
+  let v = (valor || "").trim()
+  if (!v) return ""
+  if (v.includes("/")) {
+    try { v = new URL(v.startsWith("http") ? v : "https://" + v).pathname.split("/").filter(Boolean)[0] || "" }
+    catch { v = v.split("/").filter(Boolean).pop() || "" }
+  }
+  return v.replace(/^@/, "").trim()
+}
+
+// Bloco de redes, site, links externos e e-mail, exibido abaixo da foto
+const montarLinks = (entidade) => {
+  const links = entidade?.links
+  if (!links) return null
+
+  const redes = []
+  const addRede = (chave, base, valor, prefixo) => {
+    const h = soHandle(valor)
+    if (h) redes.push({ ...REDES[chave], texto: prefixo + h, url: base + h })
+  }
+  addRede("instagram", "https://instagram.com/", links.instagram, "@")
+  addRede("tiktok", "https://tiktok.com/@", links.tiktok, "@")
+  addRede("facebook", "https://facebook.com/", links.facebook, "")
+  addRede("x", "https://x.com/", links.x, "@")
+  // LinkedIn tem /in/ ou /company/ no caminho, então a URL completa é usada como está
+  const linkedin = (links.linkedin || "").trim()
+  if (linkedin) {
+    const url = linkedin.includes("linkedin.com")
+      ? (linkedin.startsWith("http") ? linkedin : "https://" + linkedin)
+      : "https://www.linkedin.com/in/" + linkedin.replace(/^@/, "")
+    redes.push({ ...REDES.linkedin, texto: "perfil", url })
+  }
+
+  const extras = (links.extras || []).filter(ex => ex && ex.url && ex.label)
+  const site = (links.site || "").trim()
+  const siteUrl = site ? (site.startsWith("http") ? site : "https://" + site) : ""
+  const siteTexto = site.replace(/^https?:\/\//i, "").replace(/\/+$/, "")
+  const email = (links.email || "").trim()
+
+  if (redes.length === 0 && extras.length === 0 && !siteUrl && !email) return null
+
+  const temLinhas = extras.length > 0 || siteUrl || email
+  const linhaLink = { display: "flex", alignItems: "flex-start", gap: "8px", color: "#b8960a", textDecoration: "none", fontWeight: 600, fontSize: "14px", lineHeight: 1.35 }
+  const iconeLinha = { flexShrink: 0, fontSize: "16px", marginTop: "1px" }
+
+  return (
+    <div style={{ marginTop: "14px" }}>
+      {redes.length > 0 && (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginBottom: temLinhas ? "14px" : 0 }}>
+          {redes.map((r, i) => {
+            const Icone = r.Icone
+            return (
+              <a key={i} href={r.url} target="_blank" rel="noreferrer"
+                title={r.nome + ": " + r.texto} aria-label={r.nome + ": " + r.texto}
+                style={{ width: "38px", height: "38px", borderRadius: "50%", background: r.fundo, color: "#fff", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: "19px", textDecoration: "none", flexShrink: 0 }}>
+                <Icone aria-hidden="true" />
+              </a>
+            )
+          })}
+        </div>
+      )}
+      {temLinhas && (
+        <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+          {siteUrl && (
+            <a href={siteUrl} target="_blank" rel="noreferrer" style={linhaLink} title="Site oficial">
+              <FaGlobe aria-hidden="true" style={{ ...iconeLinha, color: "#b8960a" }} />
+              <span style={{ wordBreak: "break-word" }}>{siteTexto}</span>
+            </a>
+          )}
+          {extras.map((l, i) => {
+            const rede = redeDoLink(l.url)
+            const Icone = rede ? rede.Icone : FaLink
+            return (
+              <a key={i} href={l.url} target="_blank" rel="noreferrer" style={linhaLink}>
+                <Icone aria-hidden="true" style={{ ...iconeLinha, color: rede ? rede.cor : "#b8960a" }} />
+                <span style={{ wordBreak: "break-word" }}>{l.label}</span>
+              </a>
+            )
+          })}
+          {email && (
+            <a href={"mailto:" + email} style={linhaLink} title="E-mail de contato">
+              <FaEnvelope aria-hidden="true" style={{ ...iconeLinha, color: "#b8960a" }} />
+              <span style={{ wordBreak: "break-all" }}>{email}</span>
+            </a>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
 
 // Traduz a marcação simples da bio em negrito e links de pessoa.
 // **texto** vira negrito. [[Nome]] vira link pra /pessoa/Nome.
@@ -190,6 +320,9 @@ function Pessoa() {
       : tipoEntidade === "assessoria" ? "Trabalhos"
         : `Trabalhos de ${nomeDecodificado}`
 
+  // Redes, site, links externos e e-mail. Vai abaixo da foto; sem foto, vai depois da bio.
+  const blocoLinks = entidade ? montarLinks(entidade) : null
+
   return (
     <main>
       {fotoAberta && (() => {
@@ -234,10 +367,14 @@ function Pessoa() {
             entidade.tipoImagem === "logo" ? (
               <div style={{ float: "left", maxWidth: "200px", marginRight: "24px", marginBottom: "16px" }}>
                 <img src={entidade.imagem} alt={entidade.nome} style={{ maxWidth: "100%", maxHeight: "120px", objectFit: "contain", display: "block" }} />
+                {blocoLinks}
               </div>
             ) : (
-              <div style={{ float: "left", width: "min(48%, 300px)", aspectRatio: "3 / 4", borderRadius: "10px", overflow: "hidden", background: "#f0f0f0", border: "1px solid #eee", marginRight: "24px", marginBottom: "16px" }}>
-                <img src={entidade.imagem} alt={entidade.nome} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+              <div style={{ float: "left", width: "min(48%, 300px)", marginRight: "24px", marginBottom: "16px" }}>
+                <div style={{ aspectRatio: "3 / 4", borderRadius: "10px", overflow: "hidden", background: "#f0f0f0", border: "1px solid #eee" }}>
+                  <img src={entidade.imagem} alt={entidade.nome} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+                </div>
+                {blocoLinks}
               </div>
             )
           )}
@@ -262,74 +399,11 @@ function Pessoa() {
               </p>
             )}
             <div style={{ clear: "both" }} />
-            {entidade.links && (entidade.links.instagram || entidade.links.facebook || entidade.links.tiktok || entidade.links.x || entidade.links.site || entidade.links.email || (entidade.links.extras || []).length > 0) && (() => {
-              const linhaRotulo = { color: "#444", fontSize: "15px", minWidth: "100px", flexShrink: 0 };
-              const linhaLink = { color: "#b8960a", textDecoration: "none", fontWeight: 600, fontSize: "16px", wordBreak: "break-all" };
-              const tituloBloco = { fontSize: "12px", fontWeight: 700, letterSpacing: "1.4px", textTransform: "uppercase", color: "#8a8a85", margin: "0 0 14px" };
-              const molduraBloco = { marginTop: "26px" };
-              const soHandle = (valor) => {
-                let v = (valor || "").trim();
-                if (!v) return "";
-                if (v.includes("/")) {
-                  try { v = new URL(v.startsWith("http") ? v : "https://" + v).pathname.split("/").filter(Boolean)[0] || ""; }
-                  catch { v = v.split("/").filter(Boolean).pop() || ""; }
-                }
-                return v.replace(/^@/, "").trim();
-              };
-              const naMidia = (entidade.links.extras || []).filter(ex => ex && ex.url && ex.label);
-              const redes = [];
-              const addRede = (nome, base, valor, prefixo) => {
-                const h = soHandle(valor);
-                if (h) redes.push({ nome, texto: prefixo + h, url: base + h });
-              };
-              addRede("Instagram", "https://instagram.com/", entidade.links.instagram, "@");
-              addRede("TikTok", "https://tiktok.com/@", entidade.links.tiktok, "@");
-              addRede("X", "https://x.com/", entidade.links.x, "@");
-              addRede("Facebook", "https://facebook.com/", entidade.links.facebook, "");
-              const site = (entidade.links.site || "").trim();
-              const siteUrl = site ? (site.startsWith("http") ? site : "https://" + site) : "";
-              const siteTexto = site.replace(/^https?:\/\//i, "").replace(/\/+$/, "");
-              const email = (entidade.links.email || "").trim();
-              return (
-                <div style={{ marginTop: "16px", borderTop: "1px solid #f0f0f0" }}>
-                  {redes.length > 0 && (
-                    <div style={molduraBloco}>
-                      <p style={tituloBloco}>Redes sociais</p>
-                      <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                        {redes.map((r, i) => (
-                          <div key={i} style={{ display: "flex", gap: "10px", alignItems: "baseline" }}>
-                            <span style={linhaRotulo}>{r.nome}</span>
-                            <a href={r.url} target="_blank" rel="noreferrer" style={linhaLink}>{r.texto}</a>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                  {naMidia.length > 0 && (
-                    <div style={molduraBloco}>
-                      <p style={tituloBloco}>Links externos</p>
-                      <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                        {naMidia.map((l, i) => (
-                          <a key={i} href={l.url} target="_blank" rel="noreferrer" style={linhaLink}>{l.label}</a>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                  {siteUrl && (
-                    <div style={molduraBloco}>
-                      <p style={tituloBloco}>Site oficial</p>
-                      <a href={siteUrl} target="_blank" rel="noreferrer" style={linhaLink}>{siteTexto}</a>
-                    </div>
-                  )}
-                  {email && (
-                    <div style={molduraBloco}>
-                      <p style={tituloBloco}>Contato</p>
-                      <a href={"mailto:" + email} style={linhaLink}>{email}</a>
-                    </div>
-                  )}
-                </div>
-              );
-            })()}
+            {!entidade.imagem && blocoLinks && (
+              <div style={{ marginTop: "16px", borderTop: "1px solid #f0f0f0", paddingTop: "4px" }}>
+                {blocoLinks}
+              </div>
+            )}
 
             {/* Bloco de mídia — fotos e vídeos numa caixa escura, no espírito do Top 5 do Perfil */}
             {(() => {
