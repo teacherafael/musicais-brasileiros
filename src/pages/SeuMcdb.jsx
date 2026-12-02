@@ -110,24 +110,21 @@ function montarResumo({ mapa, jaViIds, votos, top5Ids }) {
     return i === -1 ? 99 : i
   }
 
-  // 1. Mais bem avaliados por você
+  // Todos os musicais do ano com nota, na ordem automática: nota, depois o
+  // Top 5 de favoritos do perfil, depois o ranking geral do site.
+  // A pessoa pode mudar essa ordem na página (ver "Mudar a ordem").
   const idsDoAno = new Set(jaViIds)
-  const avaliados = votos
+  const ordenados = votos
     .filter(v => idsDoAno.has(v.musicalId) && mapa[v.musicalId])
     .map(v => ({ ...mapa[v.musicalId], estrelas: Number(v.estrelas) || 0 }))
-  const musicais = avaliados.length >= MINIMO_AVALIADOS
-    ? avaliados
-        .slice()
-        .sort((a, b) =>
-          b.estrelas - a.estrelas ||
-          posicaoTop5(a.id) - posicaoTop5(b.id) ||
-          notaRanking(b) - notaRanking(a)
-        )
-        .slice(0, 5)
-    : []
-  const cincoEstrelas = avaliados.filter(v => v.estrelas === 5).length
+    .sort((a, b) =>
+      b.estrelas - a.estrelas ||
+      posicaoTop5(a.id) - posicaoTop5(b.id) ||
+      notaRanking(b) - notaRanking(a)
+    )
+  const cincoEstrelas = ordenados.filter(v => v.estrelas === 5).length
 
-  return { total: jaViIds.length, musicais, cincoEstrelas, totalAvaliados: avaliados.length }
+  return { total: jaViIds.length, ordenados, cincoEstrelas }
 }
 
 // ── Componente ───────────────────────────────────────────────────────────────
@@ -150,6 +147,30 @@ function SeuMcdb() {
     if (!dados) return null
     return montarResumo({ ...dados, jaViIds: [...dados.baseIds, ...extras] })
   }, [dados, extras])
+
+  // Ordem escolhida pela pessoa (só enquanto a página está aberta).
+  // Musicais novos (ex.: marcados depois no bloco de voltas em cartaz) entram
+  // no fim, na ordem automática.
+  const [ordemManual, setOrdemManual] = useState(null)
+  const [editandoOrdem, setEditandoOrdem] = useState(false)
+  const ordemEfetiva = useMemo(() => {
+    if (!resumo) return []
+    const padrao = resumo.ordenados
+    if (!ordemManual) return padrao
+    const porId = {}
+    padrao.forEach(m => { porId[m.id] = m })
+    const lista = ordemManual.filter(id => porId[id]).map(id => porId[id])
+    padrao.forEach(m => { if (!ordemManual.includes(m.id)) lista.push(m) })
+    return lista
+  }, [resumo, ordemManual])
+
+  function mover(indice, direcao) {
+    const ids = ordemEfetiva.map(m => m.id)
+    const destino = indice + direcao
+    if (destino < 0 || destino >= ids.length) return
+    ;[ids[indice], ids[destino]] = [ids[destino], ids[indice]]
+    setOrdemManual(ids)
+  }
 
   function alternarExtra(id) {
     setExtras(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id])
@@ -386,7 +407,8 @@ function SeuMcdb() {
     )
   }
 
-  const { total, musicais, cincoEstrelas } = resumo
+  const { total, cincoEstrelas } = resumo
+  const musicais = resumo.ordenados.length >= MINIMO_AVALIADOS ? ordemEfetiva.slice(0, 5) : []
 
   const estiloSecao = { background: "#fff", border: "1px solid #e8e8e4", borderRadius: "14px", padding: "18px", marginBottom: "16px" }
   const estiloTituloSecao = { fontFamily: "var(--fonte-titulo)", fontSize: "20px", color: AZUL, margin: "0 0 12px" }
@@ -418,22 +440,67 @@ function SeuMcdb() {
 
         {musicais.length > 0 && (
           <section style={estiloSecao}>
-            <h2 style={{ ...estiloTituloSecao, marginBottom: "4px" }}>Mais bem avaliados por você</h2>
+            <h2 style={{ ...estiloTituloSecao, marginBottom: "4px" }}>Seu Top 5 do ano</h2>
             {cincoEstrelas > 0 && (
               <p style={{ fontSize: "13px", color: "#666", margin: "0 0 10px" }}>
                 Em {ANO}, você deu 5 estrelas para {cincoEstrelas} {cincoEstrelas === 1 ? "musical" : "musicais"}.
               </p>
             )}
-            {musicais.map((m, i) => (
-              <a key={m.id} href={`/musical/${m.id}`} style={{ ...estiloLinha, justifyContent: "flex-start", textDecoration: "none", color: "inherit" }}>
-                <span style={{ fontFamily: "var(--fonte-titulo)", fontWeight: "800", fontSize: "18px", width: "16px", color: "#9a9a9a" }}>{i + 1}</span>
-                {m.capa
-                  ? <img src={capaPequena(m.capa)} alt="" style={{ width: "36px", height: "48px", objectFit: "cover", borderRadius: "4px", flexShrink: 0 }} />
-                  : <div style={{ width: "36px", height: "48px", background: "#d9dde4", borderRadius: "4px", flexShrink: 0 }} />}
-                <span style={{ flex: 1, minWidth: 0, fontWeight: "600", fontSize: "15px", lineHeight: "1.25" }}>{m.titulo}</span>
-                <span style={{ fontSize: "14px", fontWeight: "700", color: "#b8960a", whiteSpace: "nowrap" }}>★ {formatarNota(m.estrelas)}</span>
-              </a>
-            ))}
+
+            {!editandoOrdem ? (
+              <>
+                {musicais.map((m, i) => (
+                  <a key={m.id} href={`/musical/${m.id}`} style={{ ...estiloLinha, textDecoration: "none", color: "inherit" }}>
+                    <span style={{ fontFamily: "var(--fonte-titulo)", fontWeight: "800", fontSize: "18px", width: "16px", color: "#9a9a9a" }}>{i + 1}</span>
+                    {m.capa
+                      ? <img src={capaPequena(m.capa)} alt="" style={{ width: "36px", height: "48px", objectFit: "cover", borderRadius: "4px", flexShrink: 0 }} />
+                      : <div style={{ width: "36px", height: "48px", background: "#d9dde4", borderRadius: "4px", flexShrink: 0 }} />}
+                    <span style={{ flex: 1, minWidth: 0, fontWeight: "600", fontSize: "15px", lineHeight: "1.25" }}>{m.titulo}</span>
+                    <span style={{ fontSize: "14px", fontWeight: "700", color: "#b8960a", whiteSpace: "nowrap" }}>★ {formatarNota(m.estrelas)}</span>
+                  </a>
+                ))}
+                <button onClick={() => setEditandoOrdem(true)}
+                  style={{ marginTop: "12px", background: "none", border: "1px solid #e8e8e4", borderRadius: "20px", padding: "7px 16px", fontFamily: "var(--fonte-corpo)", fontSize: "13px", fontWeight: "600", color: "#555", cursor: "pointer" }}>
+                  Mudar a ordem
+                </button>
+              </>
+            ) : (
+              <>
+                <p style={{ fontSize: "13px", color: "#666", lineHeight: "1.5", margin: "0 0 8px" }}>
+                  Use as setas para escolher a ordem. Os 5 primeiros vão para o cartão.
+                </p>
+                {ordemEfetiva.map((m, i) => (
+                  <div key={m.id}>
+                    {i === 5 && (
+                      <p style={{ fontSize: "12px", fontWeight: "600", color: "#b8960a", margin: "10px 0 2px", borderTop: "2px solid #F5C518", paddingTop: "8px" }}>
+                        Daqui para baixo não entra no cartão
+                      </p>
+                    )}
+                    <div style={estiloLinha}>
+                      <span style={{ fontFamily: "var(--fonte-titulo)", fontWeight: "800", fontSize: "16px", width: "22px", color: i < 5 ? AZUL : "#bbb" }}>{i + 1}</span>
+                      <span style={{ flex: 1, minWidth: 0, fontWeight: "600", fontSize: "14px", lineHeight: "1.25", color: i < 5 ? "#1a1a1a" : "#888" }}>{m.titulo}</span>
+                      <span style={{ fontSize: "13px", fontWeight: "700", color: "#b8960a", whiteSpace: "nowrap" }}>★ {formatarNota(m.estrelas)}</span>
+                      <button onClick={() => mover(i, -1)} disabled={i === 0} aria-label="Subir"
+                        style={{ width: "36px", height: "36px", border: "1px solid #e8e8e4", borderRadius: "8px", background: "#fff", cursor: i === 0 ? "default" : "pointer", color: i === 0 ? "#ddd" : "#555", fontSize: "14px" }}>▲</button>
+                      <button onClick={() => mover(i, 1)} disabled={i === ordemEfetiva.length - 1} aria-label="Descer"
+                        style={{ width: "36px", height: "36px", border: "1px solid #e8e8e4", borderRadius: "8px", background: "#fff", cursor: i === ordemEfetiva.length - 1 ? "default" : "pointer", color: i === ordemEfetiva.length - 1 ? "#ddd" : "#555", fontSize: "14px" }}>▼</button>
+                    </div>
+                  </div>
+                ))}
+                <div style={{ display: "flex", gap: "10px", marginTop: "12px", flexWrap: "wrap" }}>
+                  <button onClick={() => setEditandoOrdem(false)}
+                    style={{ background: AZUL, color: "#fff", border: "none", borderRadius: "20px", padding: "8px 18px", fontFamily: "var(--fonte-corpo)", fontSize: "13px", fontWeight: "600", cursor: "pointer" }}>
+                    Pronto
+                  </button>
+                  {ordemManual && (
+                    <button onClick={() => setOrdemManual(null)}
+                      style={{ background: "none", color: "#888", border: "none", padding: "8px 4px", fontFamily: "var(--fonte-corpo)", fontSize: "13px", textDecoration: "underline", cursor: "pointer" }}>
+                      Voltar à ordem automática
+                    </button>
+                  )}
+                </div>
+              </>
+            )}
           </section>
         )}
 
