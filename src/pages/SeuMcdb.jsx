@@ -460,7 +460,7 @@ function SeuMcdb() {
                   </a>
                 ))}
                 <button onClick={() => setEditandoOrdem(true)}
-                  style={{ marginTop: "12px", background: "none", border: "1px solid #e8e8e4", borderRadius: "20px", padding: "7px 16px", fontFamily: "var(--fonte-corpo)", fontSize: "13px", fontWeight: "600", color: "#555", cursor: "pointer" }}>
+                  style={{ marginTop: "14px", background: OURO, border: "none", borderRadius: "10px", padding: "11px 20px", fontFamily: "var(--fonte-corpo)", fontSize: "15px", fontWeight: "700", color: "#1a1a1a", cursor: "pointer" }}>
                   Mudar a ordem
                 </button>
               </>
