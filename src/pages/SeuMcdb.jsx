@@ -5,9 +5,9 @@
 // porque mostra as notas em estrelas, que são privadas. O que sai para fora é
 // o cartão de Stories, e só quando a pessoa decide compartilhar.
 //
-// Leituras: o índice da Home (já em cache na maioria das visitas), o "Já vi",
-// as sessões, o documento do usuário e 1 leitura de voto por musical visto
-// (o mesmo custo da aba "Avaliações" do perfil).
+// Mostra o número de musicais vistos no ano e o Top 5 pelas notas da pessoa.
+// Leituras: o índice da Home, o "Já vi", as sessões, o documento do usuário e
+// 1 leitura de voto por musical do ano.
 
 import { useEffect, useMemo, useState } from "react"
 import { collection, getDocs, getDoc, doc } from "firebase/firestore"
@@ -17,7 +17,6 @@ import html2canvas from "html2canvas"
 import { db, auth } from "../firebase"
 import { lerIndiceHome } from "../indiceHome"
 import { encontrarTeatroPorNome } from "../data/teatros"
-import aliases from "../aliases.json"
 import logoMcdb from "../assets/mcdb-logo-card.png"
 import logoMusicalCast from "../assets/musical-cast-logo.png"
 
@@ -37,7 +36,6 @@ const ANO = "2026"
 const EXCECOES_DO_ANO = []
 const MINIMO_VISTOS = 5       // libera a página
 const MINIMO_AVALIADOS = 3    // mostra o bloco "Mais bem avaliados por você"
-const MINIMO_APARICOES = 2    // artista ou teatro só entra com 2 ou mais musicais
 
 // Mesmas constantes do Ranking.jsx (desempate pelo ranking geral do site)
 const PESO = 5
@@ -47,31 +45,6 @@ const AZUL = "#0a2c59"
 const OURO = "#F5C518"
 
 // ── Funções auxiliares ───────────────────────────────────────────────────────
-function normalizar(texto) {
-  return (texto || "")
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/\s+/g, " ")
-    .trim()
-}
-
-// aliases.json: grafia alternativa (minúsculas) -> grafia oficial.
-// Indexado sem acento para pegar variações de digitação.
-const ALIASES = {}
-Object.entries(aliases).forEach(([chave, oficial]) => {
-  ALIASES[normalizar(chave)] = oficial
-})
-
-function nomeOficial(nome) {
-  const limpo = (nome || "").replace(/\s+/g, " ").trim()
-  return ALIASES[normalizar(limpo)] || limpo
-}
-
-function separarNomes(texto) {
-  return (texto || "").split(/[,;\n]/).map(n => n.trim()).filter(Boolean)
-}
-
 function encurtar(texto, max) {
   const t = texto || ""
   return t.length > max ? t.slice(0, max - 1).trimEnd() + "…" : t
@@ -83,61 +56,6 @@ function formatarNota(n) {
 
 function capaPequena(url) {
   return (url || "").replace("-800.webp", "-400.webp")
-}
-
-// Chave de agrupamento de teatros: o id do teatros.js (junta nomes antigos,
-// como Teatro Abril e Teatro Renault). Teatro não cadastrado: ignora
-// "Teatro", "Teatro do/da/de" no começo.
-function chaveTeatro(nome) {
-  const t = encontrarTeatroPorNome(nome)
-  if (t) return t.id
-  return normalizar(nome).replace(/^teatro (do |da |de |dos |das )?/, "")
-}
-
-// Conta quantos musicais cada nome aparece (no máximo 1 vez por musical).
-// listas: um array de nomes por musical visto.
-function contarTop5(listas, chaveDe, preferir) {
-  const mapa = {}
-  listas.forEach(nomes => {
-    const jaContados = new Set()
-    nomes.forEach(bruto => {
-      const nome = nomeOficial(bruto)
-      const chave = chaveDe(nome)
-      if (!chave || jaContados.has(chave)) return
-      jaContados.add(chave)
-      if (!mapa[chave]) mapa[chave] = { nome, qtd: 0 }
-      else if (preferir) mapa[chave].nome = preferir(mapa[chave].nome, nome)
-      mapa[chave].qtd += 1
-    })
-  })
-  return Object.values(mapa)
-    .filter(x => x.qtd >= MINIMO_APARICOES)
-    .sort((a, b) => b.qtd - a.qtd || a.nome.localeCompare(b.nome, "pt-BR"))
-    .slice(0, 5)
-}
-
-// Entre duas grafias do mesmo teatro, fica a que começa com "Teatro".
-function preferirTeatro(atual, novo) {
-  const atualTem = /^teatro /i.test(atual)
-  const novoTem = /^teatro /i.test(novo)
-  return !atualTem && novoTem ? novo : atual
-}
-
-// Teatro onde a pessoa viu:
-//   1. o da sessão registrada (dado da própria pessoa);
-//   2. senão, o teatro do ANO, mas SÓ se o musical passou por um teatro só no
-//      ANO. Com dois ou mais (ex.: Rio e SP no mesmo ano), não dá para saber
-//      qual a pessoa frequentou, e o musical fica fora do Top 5 de teatros.
-function teatroDoMusical(m, sessoes) {
-  const daSessao = (sessoes || []).map(s => (s.teatro || "").trim()).find(Boolean)
-  if (daSessao) return daSessao
-  const lista = Array.isArray(m.teatros) ? m.teatros.filter(t => Array.isArray(t.teatros) && t.teatros.length > 0) : []
-  const doAno = lista.filter(t => String(t.ano || "").includes(ANO))
-  const fonte = doAno.length > 0 ? doAno : lista.slice(0, 1)
-  const nomes = fonte.flatMap(t => t.teatros).map(n => (n || "").trim()).filter(Boolean)
-  if (nomes.length === 0) return (m.teatro || "").trim()
-  const distintos = new Set(nomes.map(chaveTeatro))
-  return distintos.size === 1 ? nomes[0] : ""
 }
 
 function anoDeEstreia(m) {
@@ -173,7 +91,7 @@ function entraNoAno(m) {
   return anoDeEstreia(m) === ANO || EXCECOES_DO_ANO.includes(m.id)
 }
 
-function montarResumo({ mapa, jaViIds, votos, sessoesPorMusical, top5Ids }) {
+function montarResumo({ mapa, jaViIds, votos, top5Ids }) {
   const itens = Object.values(mapa)
 
   // Média geral do site, para o desempate pelo ranking bayesiano
@@ -209,26 +127,7 @@ function montarResumo({ mapa, jaViIds, votos, sessoesPorMusical, top5Ids }) {
     : []
   const cincoEstrelas = avaliados.filter(v => v.estrelas === 5).length
 
-  // 2. Artistas que você mais viu em cena (elenco + elenco adicional)
-  const vistos = jaViIds.map(id => mapa[id]).filter(Boolean)
-  const artistas = contarTop5(
-    vistos.map(m => [...separarNomes(m.elenco), ...separarNomes(m.elencoAdicional)]),
-    normalizar
-  )
-
-  // 3. Teatros que você mais frequentou
-  const teatros = contarTop5(
-    vistos.map(m => {
-      const t = teatroDoMusical(m, sessoesPorMusical[m.id])
-      if (!t) return []
-      const cadastrado = encontrarTeatroPorNome(t)
-      return [cadastrado ? cadastrado.nomeOficial : t]
-    }),
-    chaveTeatro,
-    preferirTeatro
-  )
-
-  return { total: jaViIds.length, musicais, cincoEstrelas, totalAvaliados: avaliados.length, artistas, teatros }
+  return { total: jaViIds.length, musicais, cincoEstrelas, totalAvaliados: avaliados.length }
 }
 
 // ── Componente ───────────────────────────────────────────────────────────────
@@ -330,7 +229,6 @@ function SeuMcdb() {
           baseIds,
           candidatos,
           votos,
-          sessoesPorMusical,
           top5Ids: Array.isArray(dadosUsuario.top5Ids) ? dadosUsuario.top5Ids : [],
         })
       } catch (e) {
@@ -488,12 +386,11 @@ function SeuMcdb() {
     )
   }
 
-  const { total, musicais, cincoEstrelas, artistas, teatros } = resumo
-  const temLadoALado = artistas.length > 0 || teatros.length > 0
+  const { total, musicais, cincoEstrelas } = resumo
 
   const estiloSecao = { background: "#fff", border: "1px solid #e8e8e4", borderRadius: "14px", padding: "18px", marginBottom: "16px" }
   const estiloTituloSecao = { fontFamily: "var(--fonte-titulo)", fontSize: "20px", color: AZUL, margin: "0 0 12px" }
-  const estiloLinha = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", padding: "8px 0", borderBottom: "1px solid #f0f0ec" }
+  const estiloLinha = { display: "flex", alignItems: "center", gap: "12px", padding: "8px 0", borderBottom: "1px solid #f0f0ec" }
 
   return (
     <main>
@@ -540,30 +437,6 @@ function SeuMcdb() {
           </section>
         )}
 
-        {artistas.length > 0 && (
-          <section style={estiloSecao}>
-            <h2 style={estiloTituloSecao}>Artistas que você mais viu em cena</h2>
-            {artistas.map(a => (
-              <a key={a.nome} href={`/pessoa/${encodeURIComponent(a.nome)}`} style={{ ...estiloLinha, textDecoration: "none", color: "inherit" }}>
-                <span style={{ fontWeight: "600", fontSize: "15px" }}>{a.nome}</span>
-                <span style={{ fontSize: "13px", color: "#666", whiteSpace: "nowrap" }}>{a.qtd} musicais</span>
-              </a>
-            ))}
-          </section>
-        )}
-
-        {teatros.length > 0 && (
-          <section style={estiloSecao}>
-            <h2 style={estiloTituloSecao}>Teatros que você mais frequentou</h2>
-            {teatros.map(t => (
-              <div key={t.nome} style={estiloLinha}>
-                <span style={{ fontWeight: "600", fontSize: "15px" }}>{t.nome}</span>
-                <span style={{ fontSize: "13px", color: "#666", whiteSpace: "nowrap" }}>{t.qtd} musicais</span>
-              </div>
-            ))}
-          </section>
-        )}
-
         {blocoCandidatos}
 
         <button onClick={gerarCard} disabled={gerandoCard}
@@ -602,8 +475,8 @@ function SeuMcdb() {
         display: "none",
         position: "fixed", top: "-9999px", left: "-9999px",
         width: "540px", height: "960px", boxSizing: "border-box",
-        padding: "48px 44px", background: AZUL, color: "#fff",
-        fontFamily: "var(--fonte-corpo)", flexDirection: "column", gap: "22px", overflow: "hidden",
+        padding: "60px 44px", background: AZUL, color: "#fff",
+        fontFamily: "var(--fonte-corpo)", flexDirection: "column", gap: "36px", overflow: "hidden",
       }}>
         <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
           <img src={logoMcdb} alt="MCDb" style={{ height: "55px", width: "auto", alignSelf: "flex-start" }} />
@@ -612,57 +485,35 @@ function SeuMcdb() {
           </p>
         </div>
 
-        <div style={{ display: "flex", alignItems: "baseline", gap: "14px", borderTop: "1px solid rgba(255,255,255,0.18)", borderBottom: "1px solid rgba(255,255,255,0.18)", padding: "14px 0" }}>
-          <span style={{ fontFamily: "var(--fonte-titulo)", fontWeight: "800", fontSize: "95px", lineHeight: "0.85", color: OURO }}>{total}</span>
-          <span style={{ fontFamily: "var(--fonte-titulo)", fontWeight: "700", fontSize: "28px", lineHeight: "1.05" }}>musicais<br />vistos em {ANO}</span>
+        <div style={{ display: "flex", alignItems: "baseline", gap: "16px", borderTop: "1px solid rgba(255,255,255,0.18)", borderBottom: "1px solid rgba(255,255,255,0.18)", padding: "16px 0" }}>
+          <span style={{ fontFamily: "var(--fonte-titulo)", fontWeight: "800", fontSize: "125px", lineHeight: "0.85", color: OURO }}>{total}</span>
+          <span style={{ fontFamily: "var(--fonte-titulo)", fontWeight: "700", fontSize: "34px", lineHeight: "1.05" }}>musicais<br />vistos em {ANO}</span>
         </div>
 
         {musicais.length > 0 && (
-          <div style={{ display: "flex", flexDirection: "column", gap: "7px" }}>
-            <p style={{ margin: 0, fontSize: "13px", fontWeight: "600", letterSpacing: "1.5px", textTransform: "uppercase", color: OURO }}>Mais bem avaliados por você</p>
+          <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+            <p style={{ margin: "0 0 4px", fontFamily: "var(--fonte-titulo)", fontWeight: "800", fontSize: "34px", lineHeight: "1", color: OURO }}>Top 5 do ano</p>
             {musicais.map((m, i) => (
-              <div key={m.id} style={{ display: "flex", alignItems: "center", gap: "12px", height: "27px" }}>
-                <span style={{ fontFamily: "var(--fonte-titulo)", fontWeight: "800", fontSize: "22px", width: "20px", color: "rgba(255,255,255,0.45)" }}>{i + 1}</span>
-                <span style={{ flex: 1, fontFamily: "var(--fonte-titulo)", fontWeight: "700", fontSize: "20px", whiteSpace: "nowrap" }}>{encurtar(m.titulo, 30)}</span>
-                <span style={{ display: "flex", alignItems: "center", gap: "4px", fontSize: "16px", fontWeight: "600" }}>
-                  <svg width="15" height="15" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" fill={OURO} /></svg>
+              <div key={m.id} style={{ display: "flex", alignItems: "center", gap: "14px", minHeight: "40px" }}>
+                <span style={{ fontFamily: "var(--fonte-titulo)", fontWeight: "800", fontSize: "30px", width: "26px", flexShrink: 0, color: "rgba(255,255,255,0.45)" }}>{i + 1}</span>
+                <span style={{ flex: 1, fontFamily: "var(--fonte-titulo)", fontWeight: "700", fontSize: "25px", lineHeight: "1.1" }}>{encurtar(m.titulo, 48)}</span>
+                <span style={{ display: "flex", alignItems: "center", gap: "5px", fontSize: "21px", fontWeight: "600", flexShrink: 0 }}>
+                  <svg width="20" height="20" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" fill={OURO} /></svg>
                   {formatarNota(m.estrelas)}
                 </span>
               </div>
             ))}
-          </div>
-        )}
-
-        {temLadoALado && (
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "28px" }}>
-            {artistas.length > 0 && (
-              <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                <p style={{ margin: 0, fontSize: "13px", fontWeight: "600", letterSpacing: "1.5px", textTransform: "uppercase", color: OURO, lineHeight: "1.3" }}>Artistas que você<br />mais viu em cena</p>
-                {artistas.map(a => (
-                  <div key={a.nome}>
-                    <p style={{ margin: 0, fontFamily: "var(--fonte-titulo)", fontWeight: "700", fontSize: "17px", lineHeight: "1.1" }}>{encurtar(a.nome, 40)}</p>
-                    <p style={{ margin: 0, fontSize: "11px", color: "#c9d4e6" }}>{a.qtd} musicais</p>
-                  </div>
-                ))}
-              </div>
-            )}
-            {teatros.length > 0 && (
-              <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                <p style={{ margin: 0, fontSize: "13px", fontWeight: "600", letterSpacing: "1.5px", textTransform: "uppercase", color: OURO, lineHeight: "1.3" }}>Teatros que você<br />mais frequentou</p>
-                {teatros.map(t => (
-                  <div key={t.nome}>
-                    <p style={{ margin: 0, fontFamily: "var(--fonte-titulo)", fontWeight: "700", fontSize: "17px", lineHeight: "1.1" }}>{encurtar(t.nome, 40)}</p>
-                    <p style={{ margin: 0, fontSize: "11px", color: "#c9d4e6" }}>{t.qtd} musicais</p>
-                  </div>
-                ))}
-              </div>
+            {cincoEstrelas > 0 && (
+              <p style={{ margin: "6px 0 0", fontSize: "15px", color: "#c9d4e6" }}>
+                Deu 5 estrelas para {cincoEstrelas} {cincoEstrelas === 1 ? "musical" : "musicais"} em {ANO}.
+              </p>
             )}
           </div>
         )}
 
         <div style={{ marginTop: "auto", display: "flex", flexDirection: "column", alignItems: "center", gap: "7px" }}>
-          <img src={logoMusicalCast} alt="Musical Cast" style={{ height: "26px", width: "auto" }} />
-          <p style={{ margin: 0, fontSize: "12px", fontWeight: "600", color: "#c9d4e6" }}>mcdb.musicalcast.com.br</p>
+          <img src={logoMusicalCast} alt="Musical Cast" style={{ height: "30px", width: "auto" }} />
+          <p style={{ margin: 0, fontSize: "13px", fontWeight: "600", color: "#c9d4e6" }}>mcdb.musicalcast.com.br</p>
         </div>
       </div>
     </main>
