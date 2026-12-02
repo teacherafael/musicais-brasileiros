@@ -4,6 +4,7 @@ import Footer from "./components/Footer"
 import Home from "./pages/Home"
 import Musical from "./pages/Musical"
 import Perfil from "./pages/Perfil"
+import SeuMcdb from "./pages/SeuMcdb"
 import Sugestao from "./pages/Sugestao";
 import Contribuir from "./pages/Contribuir";
 import Admin from "./pages/Admin"
@@ -89,6 +90,7 @@ function App() {
         <Route path="/" element={<Home />} />
         <Route path="/musical/:id" element={<Musical />} />
         <Route path="/perfil/:userId" element={<Perfil />} />
+        <Route path="/seu-mcdb" element={<SeuMcdb />} />
         <Route path="/sugestao" element={<Sugestao />} />
         <Route path="/contribuir" element={<Contribuir />} />
         <Route path="/admin" element={<Admin />} />

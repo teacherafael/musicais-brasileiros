@@ -1151,6 +1151,14 @@ async function toggleVerificado() {
           </button>
         )}
 
+        {false && isProprioPerfil && (
+          <button
+            onClick={() => navigate("/seu-mcdb")}
+            style={{ padding: "6px 18px", borderRadius: "20px", border: "none", background: "#0a2c59", color: "#fff", fontFamily: "var(--fonte-corpo)", fontSize: "13px", fontWeight: "600", cursor: "pointer", marginTop: "4px", marginLeft: "8px" }}>
+            Seu MCDb
+          </button>
+        )}
+
         {/* Preview do card gerado — o compartilhamento acontece aqui, num toque limpo */}
         {cardPronto && (
           <div
