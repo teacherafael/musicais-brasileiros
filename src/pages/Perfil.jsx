@@ -10,16 +10,103 @@ import CropperFoto from "../components/CropperFoto"
 import html2canvas from "html2canvas"
 import logoCard from "../assets/mcdb-logo-card.png"
 
-function SeloVerificado() {
+function SeloVerificado({ tamanho = 20 }) {
   return (
-    <span title="Usuário verificado" style={{ marginLeft: "6px", verticalAlign: "middle", display: "inline-flex" }}>
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+    <span title="Usuário verificado" style={{ display: "inline-flex", flex: "none" }}>
+      <svg width={tamanho} height={tamanho} viewBox="0 0 24 24" fill="none">
         <circle cx="12" cy="12" r="12" fill="#1D9BF0" />
         <path d="M7 13l3 3 7-7" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
     </span>
   )
 }
+
+// ── Visual do cabeçalho do perfil ──
+const AZUL = "#1b2238"
+const DOURADO = "#F5C518"
+
+function Icone({ tamanho = 20, cor = "currentColor", espessura = 2, children }) {
+  return (
+    <svg width={tamanho} height={tamanho} viewBox="0 0 24 24" fill="none" stroke={cor} strokeWidth={espessura} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {children}
+    </svg>
+  )
+}
+const IconeCamera = ({ tamanho = 20 }) => (
+  <Icone tamanho={tamanho}><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" /><circle cx="12" cy="13" r="4" /></Icone>
+)
+const IconeLapis = ({ tamanho = 18 }) => (
+  <Icone tamanho={tamanho}><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></Icone>
+)
+const IconeMensagem = ({ tamanho = 24 }) => (
+  <Icone tamanho={tamanho} cor={DOURADO}><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4a8.6 8.6 0 0 1-3.8-.9L3 21l1.9-5A8.4 8.4 0 0 1 12 3a8.4 8.4 0 0 1 9 8.5z" /></Icone>
+)
+const IconeCompartilhar = ({ tamanho = 20 }) => (
+  <Icone tamanho={tamanho}><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" /><path d="M16 6l-4-4-4 4" /><path d="M12 2v13" /></Icone>
+)
+const IconeCadeado = ({ tamanho = 18 }) => (
+  <Icone tamanho={tamanho}><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></Icone>
+)
+const IconeGlobo = ({ tamanho = 22 }) => (
+  <Icone tamanho={tamanho} cor="#b8890b"><circle cx="12" cy="12" r="10" /><path d="M2 12h20" /><path d="M12 2a15 15 0 0 1 0 20a15 15 0 0 1 0-20z" /></Icone>
+)
+const IconeInstagram = () => (
+  <Icone tamanho={24}><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.5" r="0.6" fill="currentColor" /></Icone>
+)
+const IconeTiktok = () => (
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M16.6 3c.4 2.2 1.8 3.7 4 3.9v3.2c-1.5 0-2.9-.4-4-1.2v6.3c0 3.3-2.6 5.8-5.8 5.8S5 18.5 5 15.3s2.6-5.8 5.8-5.8c.3 0 .6 0 .9.1v3.3c-.3-.1-.6-.2-.9-.2-1.4 0-2.6 1.2-2.6 2.6s1.2 2.6 2.6 2.6 2.6-1.2 2.6-2.6V3z" />
+  </svg>
+)
+const IconeX = () => (
+  <Icone tamanho={20} espessura={2.4}><path d="M4 4l16 16" /><path d="M20 4L4 20" /></Icone>
+)
+
+const estiloRedeCirculo = (fundo) => ({
+  width: "48px", height: "48px", borderRadius: "50%", background: fundo, color: "#fff",
+  display: "inline-flex", alignItems: "center", justifyContent: "center", flex: "none", textDecoration: "none",
+})
+
+const estiloBotaoPrimario = {
+  display: "inline-flex", alignItems: "center", gap: "10px", height: "52px", padding: "0 24px",
+  borderRadius: "12px", border: "none", background: AZUL, color: "#fff",
+  fontFamily: "var(--fonte-corpo)", fontSize: "18px", fontWeight: 700, cursor: "pointer",
+}
+
+const estiloBotaoSecundario = {
+  display: "inline-flex", alignItems: "center", gap: "8px", height: "52px", padding: "0 20px",
+  borderRadius: "12px", border: "1.5px solid #c9c3b6", background: "#fff", color: "#1a1a1a",
+  fontFamily: "var(--fonte-corpo)", fontSize: "17px", fontWeight: 600, cursor: "pointer",
+}
+
+const estiloRotulo = { display: "block", fontSize: "15px", fontWeight: 600, color: "#333", marginBottom: "6px" }
+
+const estiloCampo = {
+  width: "100%", padding: "10px 12px", border: "1px solid #d9d4c8", borderRadius: "8px",
+  fontFamily: "var(--fonte-corpo)", fontSize: "16px", outline: "none", boxSizing: "border-box", background: "#fff",
+}
+
+const estiloAba = (ativa) => ({
+  flex: "none", display: "inline-flex", alignItems: "center", gap: "8px", height: "56px", padding: "0 16px",
+  marginBottom: "-2px", background: "none", border: "none",
+  borderBottom: `4px solid ${ativa ? DOURADO : "transparent"}`, cursor: "pointer",
+  fontFamily: "var(--fonte-titulo)", fontSize: "19px", fontWeight: ativa ? 600 : 500,
+  color: ativa ? AZUL : "#3d3d3d", whiteSpace: "nowrap",
+})
+
+const estiloPilula = (ativa) => ({
+  fontFamily: "var(--fonte-corpo)", fontSize: "14px", fontWeight: 700, padding: "2px 9px",
+  borderRadius: "999px", background: ativa ? DOURADO : "#e8e3d8", color: "#1a1a1a",
+})
+
+const estiloFiltro = (ativo, desativado) => ({
+  height: "42px", padding: "0 18px", borderRadius: "999px", fontFamily: "var(--fonte-corpo)",
+  fontSize: "16px", fontWeight: 600,
+  border: ativo ? `1.5px solid ${DOURADO}` : "1.5px solid #d9d4c8",
+  background: ativo ? DOURADO : "#fff",
+  color: desativado ? "#bbb" : "#1a1a1a",
+  cursor: desativado ? "not-allowed" : "pointer",
+})
 
 function Perfil() {
   const { userId } = useParams()
@@ -62,8 +149,8 @@ const [reacoesPublicas, setReacoesPublicas] = useState(true)
   const [sessoesExpandidas, setSessoesExpandidas] = useState({})
   const [tabAtiva, setTabAtiva] = useState("avaliacoes")
 
-  // Filtro da aba "Já vi"
-  const [filtroJaVi, setFiltroJaVi] = useState("todos") // "todos" | "sem-avaliacao"
+  // Filtro da aba "Já vi / Não vi"
+  const [filtroVistos, setFiltroVistos] = useState("ja-vi") // "ja-vi" | "sem-avaliacao" | "nao-vi"
 
   // Redes sociais e bio
   const [redesSociais, setRedesSociais] = useState({ instagram: "", tiktok: "", x: "", site: "" })
@@ -911,7 +998,7 @@ async function toggleVerificado() {
 
   const votosIds = votos.map(v => v.musicalId)
   const jaViSemAvaliacao = jaVi.filter(item => !votosIds.includes(item.musicalId))
-  const jaViExibidos = (isProprioPerfil && filtroJaVi === "sem-avaliacao") ? jaViSemAvaliacao : jaVi
+  const jaViExibidos = (isProprioPerfil && filtroVistos === "sem-avaliacao") ? jaViSemAvaliacao : jaVi
 
   if (carregando) return <main><p>Carregando...</p></main>
 
@@ -951,9 +1038,10 @@ async function toggleVerificado() {
   )
 
   const estiloContador = {
-    background: "none", border: "none", padding: 0, fontSize: "14px", color: "#555",
-    cursor: "pointer", fontFamily: "var(--fonte-corpo)", textDecoration: "underline", textDecorationColor: "#ccc"
+    background: "none", border: "none", padding: 0, fontSize: "18px", color: "#1a1a1a",
+    cursor: "pointer", fontFamily: "var(--fonte-corpo)",
   }
+  const estiloNumero = { fontSize: "21px", fontWeight: 700 }
 
   const temRedesSociais = redesSociais.instagram || redesSociais.tiktok || redesSociais.x || redesSociais.site
 
@@ -975,190 +1063,249 @@ async function toggleVerificado() {
 
       <button className="voltar" onClick={() => navigate("/")}>← Voltar</button>
 
-      <div style={{ marginBottom: "32px" }}>
-        {fotoPerfil && (
-          <img src={fotoPerfil} alt={nomePerfil} referrerPolicy="no-referrer" style={{ width: "96px", height: "96px", borderRadius: "50%", marginBottom: "12px", border: "3px solid #F5C518", objectFit: "cover", display: "block" }} />
-        )}
-        {isProprioPerfil && (
-          <div style={{ marginBottom: "16px", display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
-            <input ref={inputFotoRef} type="file" accept="image/*" onChange={trocarFotoPerfil} style={{ display: "none" }} />
-            <button onClick={() => inputFotoRef.current?.click()} disabled={enviandoFoto}
-              style={{ background: "none", border: "1px solid #e8e8e4", borderRadius: "20px", padding: "5px 14px", fontSize: "12px", color: "#555", cursor: enviandoFoto ? "wait" : "pointer", fontFamily: "var(--fonte-corpo)", opacity: enviandoFoto ? 0.6 : 1 }}>
-              {enviandoFoto ? "Enviando..." : "📷 Trocar foto"}
-            </button>
-            {fotoCustom && !enviandoFoto && (
-              <button onClick={removerFotoPerfil}
-                style={{ background: "none", border: "none", fontSize: "12px", color: "#aaa", cursor: "pointer", fontFamily: "var(--fonte-corpo)", textDecoration: "underline" }}>
-                Remover foto
-              </button>
-            )}
+      {/* ── CABEÇALHO DO PERFIL ── */}
+      <section style={{ display: "flex", flexWrap: "wrap", gap: "24px 36px", alignItems: "flex-start", marginBottom: "16px" }}>
+
+        {/* Foto */}
+        <div style={{ position: "relative", flex: "none", width: "clamp(112px, 30vw, 168px)", aspectRatio: "1 / 1" }}>
+          <div style={{ width: "100%", height: "100%", borderRadius: "50%", border: `5px solid ${DOURADO}`, boxSizing: "border-box", overflow: "hidden", background: "#e8e3d8", display: "flex", alignItems: "center", justifyContent: "center" }}>
+            {fotoPerfil
+              ? <img src={fotoPerfil} alt={nomePerfil} referrerPolicy="no-referrer" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+              : <span style={{ fontFamily: "var(--fonte-titulo)", fontSize: "56px", color: "#1a1a1a" }}>{(nomePerfil || "U").charAt(0).toUpperCase()}</span>
+            }
           </div>
-        )}
-        <h1 className="page-title" style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "4px" }}>
-          {nomePerfil || "Usuario"}
-          {verificado && <SeloVerificado />}
-        </h1>
-        {isProprioPerfil && <p style={{ color: "#888", fontSize: "14px" }}>Este é o seu perfil</p>}
-        {banido && (
-          <p style={{ color: "#cc0000", fontSize: "13px", fontWeight: "600", marginTop: "4px" }}>
-            🚫 Esta conta está banida{isProprioPerfil ? " — você não pode votar, comentar, seguir ou usar listas." : "."}
-          </p>
-        )}
-
-        {/* Bio */}
-        {bio && (
-          <p style={{ fontSize: "14px", color: "#444", marginTop: "8px", maxWidth: "480px", lineHeight: "1.5" }}>{bio}</p>
-        )}
-
-        {isAdmin && !isProprioPerfil && (
-          <div style={{ display: "flex", gap: "8px", marginTop: "8px", flexWrap: "wrap" }}>
-            <button onClick={toggleVerificado} style={{ padding: "5px 14px", borderRadius: "20px", fontSize: "12px", border: "1px solid #1D9BF0", background: verificado ? "#1D9BF0" : "transparent", color: verificado ? "#fff" : "#1D9BF0", cursor: "pointer", fontFamily: "var(--fonte-corpo)" }}>
-              {verificado ? "✓ Verificado — Remover selo" : "Verificar usuário"}
-            </button>
-            <button onClick={toggleBanir} disabled={processandoConta}
-              style={{ padding: "5px 14px", borderRadius: "20px", fontSize: "12px", border: "1px solid #cc0000", background: banido ? "#cc0000" : "transparent", color: banido ? "#fff" : "#cc0000", cursor: processandoConta ? "not-allowed" : "pointer", opacity: processandoConta ? 0.6 : 1, fontFamily: "var(--fonte-corpo)" }}>
-              {processandoConta ? "..." : banido ? "🚫 Banido — Desbanir" : "Banir usuário"}
-            </button>
-          </div>
-        )}
-
-        {/* Redes sociais */}
-        {(temRedesSociais || isProprioPerfil) && (
-          <div style={{ marginTop: "12px", display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-            {redesSociais.instagram && (
-              <a href={`https://instagram.com/${redesSociais.instagram.replace("@", "")}`} target="_blank" rel="noopener noreferrer"
-                style={{ display: "inline-flex", alignItems: "center", gap: "5px", fontSize: "13px", color: "#E1306C", textDecoration: "none", background: "#fff0f5", border: "1px solid #f0c0d0", borderRadius: "99px", padding: "4px 12px" }}>
-                📸 @{redesSociais.instagram.replace("@", "")}
-              </a>
-            )}
-            {redesSociais.tiktok && (
-              <a href={`https://tiktok.com/@${redesSociais.tiktok.replace("@", "")}`} target="_blank" rel="noopener noreferrer"
-                style={{ display: "inline-flex", alignItems: "center", gap: "5px", fontSize: "13px", color: "#1a1a1a", textDecoration: "none", background: "#f0f0f0", border: "1px solid #ddd", borderRadius: "99px", padding: "4px 12px" }}>
-                🎵 @{redesSociais.tiktok.replace("@", "")}
-              </a>
-            )}
-            {redesSociais.x && (
-              <a href={`https://x.com/${redesSociais.x.replace("@", "")}`} target="_blank" rel="noopener noreferrer"
-                style={{ display: "inline-flex", alignItems: "center", gap: "5px", fontSize: "13px", color: "#1a1a1a", textDecoration: "none", background: "#f0f0f0", border: "1px solid #ddd", borderRadius: "99px", padding: "4px 12px" }}>
-                𝕏 @{redesSociais.x.replace("@", "")}
-              </a>
-            )}
-            {redesSociais.site && (
-              <a href={normalizarUrlSite(redesSociais.site)} target="_blank" rel="noopener noreferrer"
-                style={{ display: "inline-flex", alignItems: "center", gap: "5px", fontSize: "13px", color: "#1a1a1a", textDecoration: "none", background: "#f0f0f0", border: "1px solid #ddd", borderRadius: "99px", padding: "4px 12px" }}>
-                🔗 {redesSociais.site.replace(/^https?:\/\//i, "")}
-              </a>
-            )}
-            {isProprioPerfil && !editandoRedes && (
-              <button onClick={() => { setRedesTemp({ ...redesSociais }); setBioTemp(bio); setNomeTemp(nomeCustom); setEditandoRedes(true) }}
-                style={{ background: "none", border: "1px dashed #ccc", borderRadius: "99px", padding: "4px 12px", fontSize: "12px", color: "#aaa", cursor: "pointer", fontFamily: "var(--fonte-corpo)" }}>
-                {(temRedesSociais || bio) ? "✏️ Editar perfil" : "+ Editar perfil"}
-              </button>
-            )}
-          </div>
-        )}
-
-        {/* Formulário de redes sociais e bio */}
-        {editandoRedes && (
-          <div style={{ marginTop: "14px", background: "#f5f5f0", border: "1px solid #e8e8e4", borderRadius: "10px", padding: "16px", maxWidth: "360px" }}>
-            <div style={{ marginBottom: "16px" }}>
-              <label style={{ display: "block", fontSize: "12px", color: "#888", marginBottom: "4px" }}>Nome de exibição</label>
-              <input
-                type="text"
-                value={nomeTemp}
-                onChange={e => setNomeTemp(e.target.value.slice(0, 40))}
-                placeholder={usuarioLogado?.displayName || "Seu nome"}
-                style={{ width: "100%", padding: "8px 12px", border: "1px solid #e8e8e4", borderRadius: "6px", fontFamily: "var(--fonte-corpo)", fontSize: "14px", outline: "none", boxSizing: "border-box" }}
-              />
-              <p style={{ fontSize: "11px", color: nomeTemp.length >= 40 ? "#c0392b" : "#aaa", textAlign: "right", marginTop: "2px" }}>
-                {nomeTemp.length}/40 · deixe em branco para usar o nome do Google
-              </p>
-              {Date.now() - nomeAlteradoEm < 24 * 60 * 60 * 1000 && (
-                <p style={{ fontSize: "11px", color: "#c0392b", marginTop: "2px" }}>
-                  Nome já alterado hoje. Poderá trocar novamente em {Math.ceil((24 * 60 * 60 * 1000 - (Date.now() - nomeAlteradoEm)) / (60 * 60 * 1000))}h.
-                </p>
-              )}
-            </div>
-            <div style={{ marginBottom: "16px" }}>
-              <label style={{ display: "block", fontSize: "12px", color: "#888", marginBottom: "4px" }}>Bio</label>
-              <textarea
-                value={bioTemp}
-                onChange={e => setBioTemp(e.target.value.slice(0, 200))}
-                placeholder="Conte um pouco sobre você..."
-                rows={3}
-                style={{ width: "100%", padding: "8px 12px", border: "1px solid #e8e8e4", borderRadius: "6px", fontFamily: "var(--fonte-corpo)", fontSize: "14px", outline: "none", resize: "vertical", boxSizing: "border-box" }}
-              />
-              <p style={{ fontSize: "11px", color: bioTemp.length >= 200 ? "#c0392b" : "#aaa", textAlign: "right", marginTop: "2px" }}>
-                {bioTemp.length}/200
-              </p>
-            </div>
-
-            {[
-              { chave: "instagram", label: "Instagram", placeholder: "@seunome" },
-              { chave: "tiktok", label: "TikTok", placeholder: "@seunome" },
-              { chave: "x", label: "X (Twitter)", placeholder: "@seunome" },
-              { chave: "site", label: "Site", placeholder: "seusite.com.br" },
-            ].map(({ chave, label, placeholder }) => (
-              <div key={chave} style={{ marginBottom: "12px" }}>
-                <label style={{ display: "block", fontSize: "12px", color: "#888", marginBottom: "4px" }}>{label}</label>
-                <input type="text" value={redesTemp[chave]}
-                  onChange={e => setRedesTemp(prev => ({ ...prev, [chave]: e.target.value }))}
-                  placeholder={placeholder}
-                  style={{ width: "100%", padding: "8px 12px", border: "1px solid #e8e8e4", borderRadius: "6px", fontFamily: "var(--fonte-corpo)", fontSize: "14px", outline: "none", boxSizing: "border-box" }}
-                />
-              </div>
-            ))}
-            <div style={{ display: "flex", gap: "10px", marginTop: "4px" }}>
-              <button className="btn-comentar" onClick={salvarRedesSociais} style={{ fontSize: "13px", padding: "7px 16px" }}>Salvar</button>
-              <button className="btn-sair" onClick={() => setEditandoRedes(false)} style={{ fontSize: "13px", padding: "7px 16px" }}>Cancelar</button>
-            </div>
-          </div>
-        )}
-
-        <div style={{ display: "flex", alignItems: "center", gap: "16px", marginTop: "16px", flexWrap: "wrap" }}>
-          <button style={estiloContador} onClick={() => { setMostrarSeguidores(prev => !prev); setMostrarSeguindo(false) }}>
-            <strong>{seguidores.length}</strong> {seguidores.length === 1 ? "seguidor" : "seguidores"}
-          </button>
-          <button style={estiloContador} onClick={() => { setMostrarSeguindo(prev => !prev); setMostrarSeguidores(false) }}>
-            <strong>{seguindo.length}</strong> seguindo
-          </button>
-          {!isProprioPerfil && usuarioLogado && (
+          {isProprioPerfil && (
             <>
-              <button onClick={toggleSeguir} disabled={carregandoSeguir}
-                style={{ padding: "6px 18px", borderRadius: "20px", border: jaSigo ? "1px solid #ccc" : "none", background: jaSigo ? "transparent" : "#F5C518", color: jaSigo ? "#555" : "#1a1a1a", fontFamily: "var(--fonte-corpo)", fontSize: "13px", fontWeight: "600", cursor: carregandoSeguir ? "not-allowed" : "pointer", opacity: carregandoSeguir ? 0.6 : 1 }}>
-                {carregandoSeguir ? "..." : jaSigo ? "Seguindo" : "Seguir"}
-              </button>
-              <button onClick={enviarMensagem} disabled={enviandoMensagem}
-                style={{ padding: "6px 18px", borderRadius: "20px", border: "1px solid #e8e8e4", background: "transparent", color: "#555", fontFamily: "var(--fonte-corpo)", fontSize: "13px", fontWeight: "600", cursor: "pointer" }}>
-                ✉️ Mensagem
+              <input ref={inputFotoRef} type="file" accept="image/*" onChange={trocarFotoPerfil} style={{ display: "none" }} />
+              <button onClick={() => inputFotoRef.current?.click()} disabled={enviandoFoto}
+                aria-label="Trocar foto de perfil" title="Trocar foto"
+                style={{ position: "absolute", right: "0", bottom: "0", width: "44px", height: "44px", borderRadius: "50%", border: "3px solid #fff", background: AZUL, color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", padding: 0, cursor: enviandoFoto ? "wait" : "pointer", opacity: enviandoFoto ? 0.6 : 1 }}>
+                <IconeCamera />
               </button>
             </>
           )}
-          {isProprioPerfil && (
-            <button onClick={() => navigate("/mensagens")}
-              style={{ padding: "6px 18px", borderRadius: "20px", border: "1px solid #e8e8e4", background: "transparent", color: "#555", fontFamily: "var(--fonte-corpo)", fontSize: "13px", fontWeight: "600", cursor: "pointer" }}>
-              ✉️ Mensagens
-            </button>
-          )}
         </div>
 
-        {isProprioPerfil && (
-          <button
-            onClick={gerarCardPerfil}
-            disabled={gerandoCard}
-            style={{ padding: "6px 18px", borderRadius: "20px", border: "1px solid #e8e8e4", background: "transparent", color: "#555", fontFamily: "var(--fonte-corpo)", fontSize: "13px", fontWeight: "600", cursor: gerandoCard ? "wait" : "pointer", opacity: gerandoCard ? 0.6 : 1, marginTop: "4px" }}>
-            {gerandoCard ? "Gerando..." : "📷 Compartilhar card do perfil"}
-          </button>
-        )}
+        {/* Informações */}
+        <div style={{ flex: "1 1 320px", minWidth: 0, display: "flex", flexDirection: "column", gap: "14px" }}>
 
-        {false && isProprioPerfil && (
-          <button
-            onClick={() => navigate("/seu-mcdb")}
-            style={{ padding: "6px 18px", borderRadius: "20px", border: "none", background: "#0a2c59", color: "#fff", fontFamily: "var(--fonte-corpo)", fontSize: "13px", fontWeight: "600", cursor: "pointer", marginTop: "4px", marginLeft: "8px" }}>
-            Seu MCDb
-          </button>
-        )}
+          {/* Nome + Editar perfil */}
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "12px 16px" }}>
+            <h1 style={{ margin: 0, fontFamily: "var(--fonte-titulo)", fontWeight: 600, fontSize: "clamp(30px, 6vw, 44px)", lineHeight: 1.05, color: "#1a1a1a", display: "flex", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
+              {nomePerfil || "Usuário"}
+              {verificado && <SeloVerificado tamanho={28} />}
+            </h1>
+            {isProprioPerfil && (
+              <button
+                onClick={() => {
+                  if (editandoRedes) return setEditandoRedes(false)
+                  setRedesTemp({ ...redesSociais }); setBioTemp(bio); setNomeTemp(nomeCustom); setEditandoRedes(true)
+                }}
+                style={{ ...estiloBotaoSecundario, height: "44px", fontSize: "16px", marginLeft: "auto" }}>
+                <IconeLapis /> {editandoRedes ? "Fechar edição" : "Editar perfil"}
+              </button>
+            )}
+          </div>
 
+          {banido && (
+            <p style={{ color: "#cc0000", fontSize: "15px", fontWeight: "600", margin: 0 }}>
+              Esta conta está banida{isProprioPerfil ? ". Você não pode votar, comentar, seguir ou usar listas." : "."}
+            </p>
+          )}
+
+          {/* Seguidores / seguindo / avaliações */}
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "10px 26px", fontSize: "18px", color: "#3a3a3a" }}>
+            <button style={estiloContador} onClick={() => { setMostrarSeguidores(prev => !prev); setMostrarSeguindo(false) }}>
+              <strong style={estiloNumero}>{seguidores.length}</strong> {seguidores.length === 1 ? "seguidor" : "seguidores"}
+            </button>
+            <button style={estiloContador} onClick={() => { setMostrarSeguindo(prev => !prev); setMostrarSeguidores(false) }}>
+              <strong style={estiloNumero}>{seguindo.length}</strong> seguindo
+            </button>
+            {votos.length > 0 && (
+              <>
+                <span><strong style={{ ...estiloNumero, color: "#1a1a1a" }}>{votos.length}</strong> {votos.length === 1 ? "avaliação" : "avaliações"}</span>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", background: "#1a1a1a", color: "#fff", borderRadius: "999px", padding: "6px 14px", fontSize: "16px" }}>
+                  <span style={{ color: DOURADO, fontSize: "18px" }}>★</span>
+                  <strong style={{ fontSize: "18px" }}>{mediaVotos}</strong> média pessoal
+                </span>
+              </>
+            )}
+          </div>
+
+          {/* Bio */}
+          {bio && (
+            <p style={{ margin: 0, fontSize: "18px", lineHeight: 1.45, color: "#1a1a1a", maxWidth: "560px" }}>{bio}</p>
+          )}
+
+          {/* Redes sociais */}
+          {temRedesSociais && (
+            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "12px" }}>
+              {redesSociais.instagram && (
+                <a href={`https://instagram.com/${redesSociais.instagram.replace("@", "")}`} target="_blank" rel="noopener noreferrer"
+                  aria-label={`Instagram @${redesSociais.instagram.replace("@", "")}`} title={`@${redesSociais.instagram.replace("@", "")}`}
+                  style={estiloRedeCirculo("#d62976")}>
+                  <IconeInstagram />
+                </a>
+              )}
+              {redesSociais.tiktok && (
+                <a href={`https://tiktok.com/@${redesSociais.tiktok.replace("@", "")}`} target="_blank" rel="noopener noreferrer"
+                  aria-label={`TikTok @${redesSociais.tiktok.replace("@", "")}`} title={`@${redesSociais.tiktok.replace("@", "")}`}
+                  style={estiloRedeCirculo("#111")}>
+                  <IconeTiktok />
+                </a>
+              )}
+              {redesSociais.x && (
+                <a href={`https://x.com/${redesSociais.x.replace("@", "")}`} target="_blank" rel="noopener noreferrer"
+                  aria-label={`X @${redesSociais.x.replace("@", "")}`} title={`@${redesSociais.x.replace("@", "")}`}
+                  style={estiloRedeCirculo("#111")}>
+                  <IconeX />
+                </a>
+              )}
+              {redesSociais.site && (
+                <a href={normalizarUrlSite(redesSociais.site)} target="_blank" rel="noopener noreferrer"
+                  style={{ display: "inline-flex", alignItems: "center", gap: "8px", marginLeft: "6px", fontSize: "18px", fontWeight: 700, color: "#8a6a00", textDecoration: "none", wordBreak: "break-all" }}>
+                  <IconeGlobo />
+                  {redesSociais.site.replace(/^https?:\/\//i, "").replace(/\/$/, "")}
+                </a>
+              )}
+            </div>
+          )}
+
+          {/* Ações */}
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "12px", marginTop: "4px" }}>
+            {isProprioPerfil && (
+              <>
+                <button onClick={() => navigate("/mensagens")} style={estiloBotaoPrimario}>
+                  <IconeMensagem /> Mensagens
+                </button>
+                <button onClick={gerarCardPerfil} disabled={gerandoCard}
+                  style={{ ...estiloBotaoSecundario, cursor: gerandoCard ? "wait" : "pointer", opacity: gerandoCard ? 0.6 : 1 }}>
+                  <IconeCompartilhar /> {gerandoCard ? "Gerando..." : "Compartilhar card do perfil"}
+                </button>
+              </>
+            )}
+            {!isProprioPerfil && usuarioLogado && (
+              <>
+                <button onClick={toggleSeguir} disabled={carregandoSeguir}
+                  style={{
+                    ...estiloBotaoSecundario,
+                    border: jaSigo ? "1.5px solid #c9c3b6" : `1.5px solid ${DOURADO}`,
+                    background: jaSigo ? "#fff" : DOURADO,
+                    fontWeight: 700,
+                    cursor: carregandoSeguir ? "not-allowed" : "pointer",
+                    opacity: carregandoSeguir ? 0.6 : 1,
+                  }}>
+                  {carregandoSeguir ? "..." : jaSigo ? "Seguindo" : "Seguir"}
+                </button>
+                <button onClick={enviarMensagem} disabled={enviandoMensagem}
+                  style={{ ...estiloBotaoPrimario, opacity: enviandoMensagem ? 0.6 : 1 }}>
+                  <IconeMensagem /> Mensagem
+                </button>
+              </>
+            )}
+          </div>
+
+          {isAdmin && !isProprioPerfil && (
+            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+              <button onClick={toggleVerificado} style={{ padding: "5px 14px", borderRadius: "20px", fontSize: "12px", border: "1px solid #1D9BF0", background: verificado ? "#1D9BF0" : "transparent", color: verificado ? "#fff" : "#1D9BF0", cursor: "pointer", fontFamily: "var(--fonte-corpo)" }}>
+                {verificado ? "✓ Verificado — Remover selo" : "Verificar usuário"}
+              </button>
+              <button onClick={toggleBanir} disabled={processandoConta}
+                style={{ padding: "5px 14px", borderRadius: "20px", fontSize: "12px", border: "1px solid #cc0000", background: banido ? "#cc0000" : "transparent", color: banido ? "#fff" : "#cc0000", cursor: processandoConta ? "not-allowed" : "pointer", opacity: processandoConta ? 0.6 : 1, fontFamily: "var(--fonte-corpo)" }}>
+                {processandoConta ? "..." : banido ? "🚫 Banido — Desbanir" : "Banir usuário"}
+              </button>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* ── EDITAR PERFIL (inclui foto e exclusão de conta) ── */}
+      {isProprioPerfil && editandoRedes && (
+        <div style={{ margin: "8px 0 28px", background: "#fff", border: "1px solid #e2ddd2", borderRadius: "14px", padding: "22px", maxWidth: "520px" }}>
+          <h2 style={{ fontFamily: "var(--fonte-titulo)", fontSize: "26px", fontWeight: 600, margin: "0 0 18px", color: "#1a1a1a" }}>Editar perfil</h2>
+
+          <div style={{ marginBottom: "20px" }}>
+            <span style={estiloRotulo}>Foto de perfil</span>
+            <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+              <button onClick={() => inputFotoRef.current?.click()} disabled={enviandoFoto}
+                style={{ ...estiloBotaoSecundario, height: "42px", fontSize: "15px", cursor: enviandoFoto ? "wait" : "pointer", opacity: enviandoFoto ? 0.6 : 1 }}>
+                <IconeCamera tamanho={18} /> {enviandoFoto ? "Enviando..." : "Trocar foto"}
+              </button>
+              {fotoCustom && !enviandoFoto && (
+                <button onClick={removerFotoPerfil} style={{ ...estiloBotaoSecundario, height: "42px", fontSize: "15px", color: "#555" }}>
+                  Remover foto
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div style={{ marginBottom: "18px" }}>
+            <label style={estiloRotulo}>Nome de exibição</label>
+            <input
+              type="text"
+              value={nomeTemp}
+              onChange={e => setNomeTemp(e.target.value.slice(0, 40))}
+              placeholder={usuarioLogado?.displayName || "Seu nome"}
+              style={estiloCampo}
+            />
+            <p style={{ fontSize: "13px", color: nomeTemp.length >= 40 ? "#c0392b" : "#888", textAlign: "right", margin: "4px 0 0" }}>
+              {nomeTemp.length}/40 · deixe em branco para usar o nome do Google
+            </p>
+            {Date.now() - nomeAlteradoEm < 24 * 60 * 60 * 1000 && (
+              <p style={{ fontSize: "13px", color: "#c0392b", margin: "4px 0 0" }}>
+                Nome já alterado hoje. Poderá trocar novamente em {Math.ceil((24 * 60 * 60 * 1000 - (Date.now() - nomeAlteradoEm)) / (60 * 60 * 1000))}h.
+              </p>
+            )}
+          </div>
+
+          <div style={{ marginBottom: "18px" }}>
+            <label style={estiloRotulo}>Bio</label>
+            <textarea
+              value={bioTemp}
+              onChange={e => setBioTemp(e.target.value.slice(0, 200))}
+              placeholder="Conte um pouco sobre você..."
+              rows={3}
+              style={{ ...estiloCampo, resize: "vertical" }}
+            />
+            <p style={{ fontSize: "13px", color: bioTemp.length >= 200 ? "#c0392b" : "#888", textAlign: "right", margin: "4px 0 0" }}>
+              {bioTemp.length}/200
+            </p>
+          </div>
+
+          {[
+            { chave: "instagram", label: "Instagram", placeholder: "@seunome" },
+            { chave: "tiktok", label: "TikTok", placeholder: "@seunome" },
+            { chave: "x", label: "X (Twitter)", placeholder: "@seunome" },
+            { chave: "site", label: "Site", placeholder: "seusite.com.br" },
+          ].map(({ chave, label, placeholder }) => (
+            <div key={chave} style={{ marginBottom: "14px" }}>
+              <label style={estiloRotulo}>{label}</label>
+              <input type="text" value={redesTemp[chave]}
+                onChange={e => setRedesTemp(prev => ({ ...prev, [chave]: e.target.value }))}
+                placeholder={placeholder}
+                style={estiloCampo}
+              />
+            </div>
+          ))}
+
+          <div style={{ display: "flex", gap: "10px", marginTop: "8px" }}>
+            <button onClick={salvarRedesSociais} style={{ ...estiloBotaoPrimario, height: "46px", fontSize: "16px" }}>Salvar</button>
+            <button onClick={() => setEditandoRedes(false)} style={{ ...estiloBotaoSecundario, height: "46px", fontSize: "16px" }}>Cancelar</button>
+          </div>
+
+          {/* Exclusão de conta: fica só aqui dentro, longe da página principal */}
+          <div style={{ marginTop: "32px", paddingTop: "20px", borderTop: "1px solid #eee" }}>
+            <p style={{ fontSize: "16px", fontWeight: 700, color: "#cc0000", margin: "0 0 6px" }}>Excluir minha conta</p>
+            <p style={{ fontSize: "14px", color: "#666", margin: "0 0 14px", lineHeight: 1.5 }}>
+              Deletar sua conta apaga permanentemente suas avaliações, listas ("já vi", "quero ver", top 5), conexões de seguir e mensagens. Seus comentários são mantidos, mas ficam anônimos ("Usuário removido"). Essa ação não pode ser desfeita.
+            </p>
+            <button onClick={deletarPropriaConta} disabled={processandoConta}
+              style={{ background: "transparent", color: "#cc0000", border: "1px solid #cc0000", borderRadius: "8px", padding: "10px 20px", fontFamily: "var(--fonte-corpo)", fontSize: "15px", fontWeight: 600, cursor: processandoConta ? "not-allowed" : "pointer", opacity: processandoConta ? 0.6 : 1 }}>
+              {processandoConta ? "Processando..." : "Deletar minha conta"}
+            </button>
+          </div>
+        </div>
+      )}
         {/* Preview do card gerado — o compartilhamento acontece aqui, num toque limpo */}
         {cardPronto && (
           <div
@@ -1299,36 +1446,14 @@ async function toggleVerificado() {
           </div>
         )}
 
-        {votos.length > 0 && (
-          <div style={{ display: "flex", gap: "16px", marginTop: "16px", flexWrap: "wrap" }}>
-            <div style={{ background: "#1a1a1a", color: "#F5C518", borderRadius: "8px", padding: "10px 18px", display: "inline-flex", alignItems: "baseline", gap: "8px" }}>
-              <span style={{ fontSize: "22px", fontWeight: "700" }}>★ {mediaVotos}</span>
-              <span style={{ fontSize: "12px", color: "#888" }}>media pessoal</span>
-            </div>
-            <div style={{ background: "#f5f5f0", border: "1px solid #e8e8e4", borderRadius: "8px", padding: "10px 18px", display: "inline-flex", alignItems: "baseline", gap: "8px" }}>
-              <span style={{ fontSize: "22px", fontWeight: "700" }}>{votos.length}</span>
-              <span style={{ fontSize: "12px", color: "#888" }}>{votos.length === 1 ? "avaliacao" : "avaliacoes"}</span>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* NAVEGAÇÃO INTERNA — botão excluir conta acima do Top 5 */}
-      {isProprioPerfil && (
-        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', margin: '0 0 8px 0' }}>
-          <a href="#zona-risco" style={{ color: '#cc0000', textDecoration: 'none', fontFamily: "var(--fonte-corpo)", fontSize: '13px', fontWeight: '600', padding: '6px 14px', background: '#fff5f5', border: '1px solid #f0c0c0', borderRadius: '20px' }}>
-            🗑 Excluir minha conta
-          </a>
-        </div>
-      )}
-
       {/* TOP 5 */}
-      <div id="top5" style={{ marginBottom: "40px", background: "#1a1a1a", borderRadius: "16px", padding: "24px" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "16px" }}>
-          <h2 style={{ fontFamily: "var(--fonte-titulo)", fontSize: "18px", color: "#F5C518", letterSpacing: "1px" }}>✦ Meu Top 5</h2>
+      <div id="top5" style={{ margin: "40px 0", background: "#1a1a1a", borderRadius: "20px", padding: "clamp(18px, 3vw, 26px)" }}>
+        <div style={{ display: "flex", alignItems: "baseline", gap: "16px", marginBottom: "20px" }}>
+          <h2 style={{ fontFamily: "var(--fonte-titulo)", fontSize: "30px", fontWeight: 600, color: DOURADO, margin: 0 }}>Meu Top 5</h2>
           {isProprioPerfil && !editandoTop3 && (
-            <button onClick={() => { setTop3Selecionado(top3.map(t => t.musicalId)); setEditandoTop3(true) }} style={{ background: "none", border: "none", fontSize: "13px", color: "#666", cursor: "pointer", padding: 0 }}>
-              ✏️ Editar
+            <button onClick={() => { setTop3Selecionado(top3.map(t => t.musicalId)); setEditandoTop3(true) }}
+              style={{ background: "none", border: "none", fontSize: "16px", color: "#d9d4c7", cursor: "pointer", padding: 0, fontFamily: "var(--fonte-corpo)", textDecoration: "underline" }}>
+              Editar
             </button>
           )}
         </div>
@@ -1384,56 +1509,58 @@ async function toggleVerificado() {
             </div>
           </div>
         ) : top3.length === 0 ? (
-          <p style={{ fontSize: "14px", color: "#666", fontStyle: "italic" }}>
+          <p style={{ fontSize: "16px", color: "#aaa", fontStyle: "italic", margin: 0 }}>
             {isProprioPerfil ? "Clique em editar para escolher seus 5 musicais favoritos." : "Nenhum favorito definido ainda."}
           </p>
         ) : (
           <div className="top5-grid">
-            {top3.map((item, i) => (
-              <a key={item.id} href={"/musical/" + item.musicalId} className="card-musical"
-                style={{ textDecoration: "none", color: "inherit", display: "flex", flexDirection: "column", alignItems: "center", position: "relative", border: "2px solid #F5C518", padding: "8px" }}
-              >
-                <div style={{ position: "absolute", top: "6px", left: "6px", background: "#F5C518", color: "#1a1a1a", borderRadius: "50%", width: "20px", height: "20px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "11px", fontWeight: "700", zIndex: 1 }}>
-                  {i + 1}
-                </div>
-                <div style={{ width: "100%", aspectRatio: "2/3", marginBottom: "8px" }}>
-                  {(musicais[item.musicalId]?.capa || item.capa)
-                    ? <img src={musicais[item.musicalId]?.capa || item.capa} alt={item.titulo} style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: "4px" }} />
-                    : <div style={{ width: "100%", height: "100%", background: "#333", borderRadius: "4px", display: "flex", alignItems: "center", justifyContent: "center", color: "#F5C518", fontSize: "12px", padding: "8px", textAlign: "center" }}>{item.titulo}</div>
-                  }
-                </div>
-                <div style={{ width: "100%" }}>
-                  <p style={{ fontFamily: "var(--fonte-titulo)", fontSize: "12px", fontWeight: "700", marginBottom: "2px", lineHeight: "1.3" }}>{item.titulo}</p>
-                  <p style={{ fontSize: "11px", color: "#666" }}>Dir. {item.direcao || "—"}</p>
-                </div>
-              </a>
-            ))}
+            {top3.map((item, i) => {
+              const capa = musicais[item.musicalId]?.capa || item.capa
+              return (
+                <a key={item.id} href={"/musical/" + item.musicalId}
+                  style={{ textDecoration: "none", color: "#fff", display: "flex", flexDirection: "column", minWidth: 0 }}>
+                  <div style={{ position: "relative", width: "100%", aspectRatio: "2/3", borderRadius: "10px", overflow: "hidden", border: `3px solid ${DOURADO}`, background: "#333", boxSizing: "border-box" }}>
+                    {capa
+                      ? <img src={capa} alt={item.titulo} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+                      : <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: DOURADO, fontSize: "14px", padding: "8px", textAlign: "center", boxSizing: "border-box" }}>{item.titulo}</div>
+                    }
+                    <span style={{ position: "absolute", top: "8px", left: "8px", width: "32px", height: "32px", borderRadius: "50%", background: DOURADO, color: "#1a1a1a", fontFamily: "var(--fonte-titulo)", fontWeight: 700, fontSize: "17px", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                      {i + 1}
+                    </span>
+                  </div>
+                  <p style={{ fontFamily: "var(--fonte-titulo)", fontSize: "17px", fontWeight: 500, lineHeight: 1.2, color: "#fff", margin: "10px 0 3px" }}>{item.titulo}</p>
+                  <p style={{ fontSize: "14px", color: "#c7c1b3", margin: 0 }}>Dir. {item.direcao || "—"}</p>
+                </a>
+              )
+            })}
           </div>
         )}
 
       </div>
 
-      {/* ABAS — agora abaixo do Top 5, deslizáveis no mobile */}
-      <div style={{ display: 'flex', borderBottom: '2px solid #e8e8e4', marginBottom: '24px', marginTop: '32px', gap: '0', overflowX: 'auto', overflowY: 'hidden', flexWrap: 'nowrap', WebkitOverflowScrolling: 'touch' }}>
+      {/* ABAS — deslizáveis no mobile; a aba clicada é centralizada na tela */}
+      <nav aria-label="Seções do perfil" style={{ display: "flex", gap: "4px", borderBottom: "2px solid #ddd7ca", marginBottom: "20px", overflowX: "auto", overflowY: "hidden", flexWrap: "nowrap", WebkitOverflowScrolling: "touch", scrollbarWidth: "none" }}>
         {[
-          { id: 'avaliacoes', label: `Avaliações (${votos.length})` },
-          ...(reacoesPublicas || isProprioPerfil ? [{ id: 'reacoes', label: `Recomendados (${reacoesUsuario.gostei.length})` }] : []),
-          { id: 'ja-vi', label: `Já vi (${jaVi.length})` },
-          { id: 'quero-ver', label: `Não vi (${queroVer.length})` },
-          { id: 'listas', label: `Listas (${listas.length})` },
-          { id: 'sessoes', label: `Minhas Sessões` },
-          { id: 'comentarios', label: `Comentários (${comentarios.length})` },
-        ].map(tab => (
-          <button key={tab.id} onClick={() => setTabAtiva(tab.id)} style={{
-            background: 'none', border: 'none', borderBottom: tabAtiva === tab.id ? '2px solid #F5C518' : '2px solid transparent',
-            marginBottom: '-2px', padding: '10px 16px', fontFamily: "var(--fonte-corpo)",
-            fontSize: '14px', fontWeight: tabAtiva === tab.id ? '600' : '400',
-            color: tabAtiva === tab.id ? '#1a1a1a' : '#888', cursor: 'pointer', whiteSpace: 'nowrap'
-          }}>
-            {tab.label}
-          </button>
-        ))}
-      </div>
+          { id: "avaliacoes", label: "Avaliações", total: votos.length },
+          ...(reacoesPublicas || isProprioPerfil ? [{ id: "reacoes", label: "Recomendados", total: reacoesUsuario.gostei.length }] : []),
+          { id: "vistos", label: "Já vi / Não vi", total: null },
+          { id: "listas", label: "Listas", total: listas.length },
+          { id: "sessoes", label: "Minhas Sessões", total: null },
+          { id: "comentarios", label: "Comentários", total: comentarios.length },
+        ].map(tab => {
+          const ativa = tabAtiva === tab.id
+          return (
+            <button key={tab.id} style={estiloAba(ativa)}
+              onClick={(e) => {
+                setTabAtiva(tab.id)
+                e.currentTarget.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" })
+              }}>
+              {tab.label}
+              {tab.total !== null && <span style={estiloPilula(ativa)}>{tab.total}</span>}
+            </button>
+          )
+        })}
+      </nav>
 
       {/* TABS */}
       {tabAtiva === "avaliacoes" && (
@@ -1441,7 +1568,7 @@ async function toggleVerificado() {
           <div style={{ display: "flex", alignItems: "center", gap: "16px", marginBottom: "16px", flexWrap: "wrap" }}>
             {isProprioPerfil && (
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                <span style={{ fontSize: "13px", color: "#888" }}>Suas avaliações são privadas — só você vê.</span>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: "8px", fontSize: "16px", color: "#555" }}><IconeCadeado /> Suas avaliações são privadas, só você vê.</span>
               </div>
             )}
           </div>
@@ -1519,85 +1646,76 @@ async function toggleVerificado() {
         </div>
       )}
 
-      {tabAtiva === "ja-vi" && (
+      {/* JÁ VI / NÃO VI — uma aba só, com filtro no topo */}
+      {tabAtiva === "vistos" && (
         <div>
-          {isProprioPerfil && jaVi.length > 0 && (
-            <div style={{ display: "flex", gap: "8px", marginBottom: "20px", flexWrap: "wrap" }}>
-              <button onClick={() => setFiltroJaVi("todos")}
-                style={{
-                  padding: "6px 16px", borderRadius: "20px", fontFamily: "var(--fonte-corpo)", fontSize: "13px", fontWeight: "600",
-                  border: filtroJaVi === "todos" ? "none" : "1px solid #e8e8e4",
-                  background: filtroJaVi === "todos" ? "#F5C518" : "transparent",
-                  color: filtroJaVi === "todos" ? "#1a1a1a" : "#555",
-                  cursor: "pointer"
-                }}>
-                Todos ({jaVi.length})
-              </button>
-              <button onClick={() => setFiltroJaVi("sem-avaliacao")} disabled={jaViSemAvaliacao.length === 0}
-                style={{
-                  padding: "6px 16px", borderRadius: "20px", fontFamily: "var(--fonte-corpo)", fontSize: "13px", fontWeight: "600",
-                  border: filtroJaVi === "sem-avaliacao" ? "none" : "1px solid #e8e8e4",
-                  background: filtroJaVi === "sem-avaliacao" ? "#F5C518" : "transparent",
-                  color: filtroJaVi === "sem-avaliacao" ? "#1a1a1a" : (jaViSemAvaliacao.length === 0 ? "#ccc" : "#555"),
-                  cursor: jaViSemAvaliacao.length === 0 ? "not-allowed" : "pointer"
-                }}>
-                Ainda não avaliei ({jaViSemAvaliacao.length})
-              </button>
-            </div>
-          )}
-          {jaViExibidos.length === 0 ? (
-            <p className="login-aviso">
-              {isProprioPerfil
-                ? (filtroJaVi === "sem-avaliacao"
-                    ? "Você já avaliou tudo que marcou como visto! 🎉"
-                   : <span><span style={{ fontSize: "20px" }}>🎭</span><br />Você ainda não marcou nenhum musical como visto.<br /><a href="/" style={{ color: "#b8960a", fontWeight: "600", textDecoration: "none" }}>Explorar musicais →</a></span>)
-                : "Este usuário ainda não marcou nenhum musical como visto."}
-            </p>
-          ) : (
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))", gap: "16px" }}>
-              {jaViExibidos.map(item => {
-                const m = musicalDoItem(item)
-                const sessoes = sessoesPorMusical[item.musicalId] || []
-                const sessoesVisiveis = isProprioPerfil ? sessoes : sessoes.filter(s => s.publico)
-                const temSessoes = sessoesVisiveis.length > 0
-                return (
-                  <CardMusical
-                    key={item.id}
-                    musical={m}
-                    dropdownAberto={dropdownCardAberto === m.id}
-                    metaExtra={
-                      temSessoes
-                        ? <p style={{ fontSize: "12px", color: "#888", margin: 0 }}>📅 {sessoesVisiveis.length} {sessoesVisiveis.length === 1 ? "sessão" : "sessões"}</p>
-                        : <p style={{ fontSize: "12px", color: "#888", margin: 0 }}>Direção: {m.direcao || "—"}</p>
-                    }
-                    {...cardProps}
-                  />
-                )
-              })}
-            </div>
-          )}
-        </div>
-      )}
+          <div style={{ display: "flex", gap: "8px", marginBottom: "20px", flexWrap: "wrap" }}>
+            {[
+              { id: "ja-vi", label: `Já vi (${jaVi.length})`, mostrar: true },
+              { id: "sem-avaliacao", label: `Ainda não avaliei (${jaViSemAvaliacao.length})`, mostrar: isProprioPerfil && jaVi.length > 0 },
+              { id: "nao-vi", label: `Não vi (${queroVer.length})`, mostrar: true },
+            ].filter(f => f.mostrar).map(f => {
+              const ativo = filtroVistos === f.id
+              const desativado = f.id === "sem-avaliacao" && jaViSemAvaliacao.length === 0
+              return (
+                <button key={f.id} onClick={() => setFiltroVistos(f.id)} disabled={desativado} style={estiloFiltro(ativo, desativado)}>
+                  {f.label}
+                </button>
+              )
+            })}
+          </div>
 
-      {tabAtiva === "quero-ver" && (
-        <div>
-          {queroVer.length === 0 ? (
-            <p className="login-aviso">{isProprioPerfil ? <span><span style={{ fontSize: "20px" }}>🍿</span><br />Sua lista de desejos está vazia.<br /><a href="/" style={{ color: "#b8960a", fontWeight: "600", textDecoration: "none" }}>Descobrir musicais →</a></span> : "Este usuário ainda não tem musicais na lista."}</p>
+          {filtroVistos === "nao-vi" ? (
+            queroVer.length === 0 ? (
+              <p className="login-aviso">{isProprioPerfil ? <span><span style={{ fontSize: "20px" }}>🍿</span><br />Sua lista de desejos está vazia.<br /><a href="/" style={{ color: "#b8960a", fontWeight: "600", textDecoration: "none" }}>Descobrir musicais →</a></span> : "Este usuário ainda não tem musicais na lista."}</p>
+            ) : (
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))", gap: "16px" }}>
+                {queroVer.map(item => {
+                  const m = musicalDoItem(item)
+                  return (
+                    <CardMusical
+                      key={item.id}
+                      musical={m}
+                      dropdownAberto={dropdownCardAberto === m.id}
+                      metaExtra={<p style={{ fontSize: "12px", color: "#888", margin: 0 }}>Direção: {m.direcao || "—"}</p>}
+                      {...cardProps}
+                    />
+                  )
+                })}
+              </div>
+            )
           ) : (
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))", gap: "16px" }}>
-              {queroVer.map(item => {
-                const m = musicalDoItem(item)
-                return (
-                  <CardMusical
-                    key={item.id}
-                    musical={m}
-                    dropdownAberto={dropdownCardAberto === m.id}
-                    metaExtra={<p style={{ fontSize: "12px", color: "#888", margin: 0 }}>Direção: {m.direcao || "—"}</p>}
-                    {...cardProps}
-                  />
-                )
-              })}
-            </div>
+            jaViExibidos.length === 0 ? (
+              <p className="login-aviso">
+                {isProprioPerfil
+                  ? (filtroVistos === "sem-avaliacao"
+                      ? "Você já avaliou tudo que marcou como visto! 🎉"
+                      : <span><span style={{ fontSize: "20px" }}>🎭</span><br />Você ainda não marcou nenhum musical como visto.<br /><a href="/" style={{ color: "#b8960a", fontWeight: "600", textDecoration: "none" }}>Explorar musicais →</a></span>)
+                  : "Este usuário ainda não marcou nenhum musical como visto."}
+              </p>
+            ) : (
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))", gap: "16px" }}>
+                {jaViExibidos.map(item => {
+                  const m = musicalDoItem(item)
+                  const sessoes = sessoesPorMusical[item.musicalId] || []
+                  const sessoesVisiveis = isProprioPerfil ? sessoes : sessoes.filter(s => s.publico)
+                  const temSessoes = sessoesVisiveis.length > 0
+                  return (
+                    <CardMusical
+                      key={item.id}
+                      musical={m}
+                      dropdownAberto={dropdownCardAberto === m.id}
+                      metaExtra={
+                        temSessoes
+                          ? <p style={{ fontSize: "12px", color: "#888", margin: 0 }}>📅 {sessoesVisiveis.length} {sessoesVisiveis.length === 1 ? "sessão" : "sessões"}</p>
+                          : <p style={{ fontSize: "12px", color: "#888", margin: 0 }}>Direção: {m.direcao || "—"}</p>
+                      }
+                      {...cardProps}
+                    />
+                  )
+                })}
+              </div>
+            )
           )}
         </div>
       )}
@@ -1782,19 +1900,6 @@ async function toggleVerificado() {
         )
       })()}
 
-      {/* ZONA DE RISCO — apenas no próprio perfil */}
-      {isProprioPerfil && (
-        <div id="zona-risco" style={{ marginTop: "60px", padding: "20px", border: "1px solid #f0c0c0", borderRadius: "8px", background: "#fff5f5", scrollMarginTop: "20px" }}>
-          <p style={{ fontSize: "13px", fontWeight: "600", color: "#cc0000", marginBottom: "8px" }}>Zona de risco</p>
-          <p style={{ fontSize: "13px", color: "#888", marginBottom: "12px", lineHeight: "1.5" }}>
-            Deletar sua conta apaga permanentemente suas avaliações, listas ("já vi", "quero ver", top 5), conexões de seguir e mensagens. Seus comentários são mantidos, mas ficam anônimos ("Usuário removido"). Essa ação não pode ser desfeita.
-          </p>
-          <button onClick={deletarPropriaConta} disabled={processandoConta}
-            style={{ background: "transparent", color: "#cc0000", border: "1px solid #cc0000", borderRadius: "6px", padding: "10px 20px", fontFamily: "var(--fonte-corpo)", fontSize: "14px", cursor: processandoConta ? "not-allowed" : "pointer", opacity: processandoConta ? 0.6 : 1 }}>
-            {processandoConta ? "Processando..." : "Deletar minha conta"}
-          </button>
-        </div>
-      )}
     </main>
   )
 }
