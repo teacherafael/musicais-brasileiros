@@ -186,7 +186,6 @@ function Musical() {
   const [premiosEdicao, setPremiosEdicao] = useState([])
   const [curiosidadesEdicao, setCuriosidadesEdicao] = useState([])
   const [temporadasEdicao, setTemporadasEdicao] = useState([])
-  const [cartazConferidoHoje, setCartazConferidoHoje] = useState(false)
   const [gerando, setGerando] = useState(false)
   const [enviandoCapa, setEnviandoCapa] = useState(false)
   const [toast, setToast] = useState(null)
@@ -410,7 +409,6 @@ async function fazerUploadCapa(arquivo) {
       teatro: t.teatro || "", inicio: t.inicio || "", fim: t.fim || "",
       horarios: t.horarios || "", linkIngressos: t.linkIngressos || ""
     })))
-    setCartazConferidoHoje(false)
     setEditandoMusical(true)
   }
 
@@ -491,13 +489,12 @@ async function fazerUploadCapa(arquivo) {
       })
       .filter(v => v.id)
 
-    // Em cartaz: a data de conferência muda quando as temporadas mudam
-    // ou quando a caixa "Conferi hoje" está marcada.
+    // Em cartaz: a data de conferência muda quando as temporadas mudam.
     const temporadasLimpas = limparTemporadas(temporadasEdicao)
     const temporadasMudaram = JSON.stringify(temporadasLimpas) !== JSON.stringify(limparTemporadas(musical.temporadasCartaz))
     const cartazConferidoEm = temporadasLimpas.length === 0
       ? ""
-      : (temporadasMudaram || cartazConferidoHoje) ? dataDeHojeSP() : (musical.cartazConferidoEm || dataDeHojeSP())
+      : temporadasMudaram ? dataDeHojeSP() : (musical.cartazConferidoEm || dataDeHojeSP())
 
     const dadosFinais = {
       ...formEdicao,
@@ -1034,11 +1031,11 @@ if (!musical) return (
             {temporadasEdicao.map((item, i) => {
               const mudar = (chave, valor) => { const novo = [...temporadasEdicao]; novo[i] = { ...novo[i], [chave]: valor }; setTemporadasEdicao(novo) }
               const teatroAchado = item.teatro.trim() ? encontrarTeatroPorNome(item.teatro) : null
-              const estiloCampo = { width: "100%", boxSizing: "border-box", padding: "10px 12px", border: "1px solid #e8e8e4", borderRadius: "8px", fontFamily: "var(--fonte-corpo)", fontSize: "14px", outline: "none", background: "#fff" }
+              const estiloCampo = { width: "100%", minWidth: 0, maxWidth: "100%", display: "block", boxSizing: "border-box", padding: "10px 12px", border: "1px solid #e8e8e4", borderRadius: "8px", fontFamily: "var(--fonte-corpo)", fontSize: "14px", outline: "none", background: "#fff" }
               const rotulo = { display: "block", fontSize: "13px", color: "#666", marginBottom: "4px" }
               return (
                 <div key={i} style={{ background: "#fff", border: "1px solid #e8e8e4", borderRadius: "8px", padding: "12px", marginBottom: "10px" }}>
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
+                  <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: "10px" }}>
                     <div style={{ gridColumn: "1 / -1" }}>
                       <label style={rotulo}>Teatro</label>
                       <input type="text" list="teatros-cadastrados" value={item.teatro} onChange={e => mudar("teatro", e.target.value)} placeholder="ex: Teatro Santander" style={estiloCampo} />
@@ -1048,11 +1045,11 @@ if (!musical) return (
                           : <p style={{ fontSize: "13px", color: "#cc7a00", margin: "4px 0 0" }}>Este teatro não está no teatros.js: a cidade e o endereço não vão aparecer.</p>
                       )}
                     </div>
-                    <div>
+                    <div style={{ minWidth: 0 }}>
                       <label style={rotulo}>Início</label>
                       <input type="date" value={item.inicio} onChange={e => mudar("inicio", e.target.value)} style={estiloCampo} />
                     </div>
-                    <div>
+                    <div style={{ minWidth: 0 }}>
                       <label style={rotulo}>Fim (opcional)</label>
                       <input type="date" value={item.fim} onChange={e => mudar("fim", e.target.value)} style={estiloCampo} />
                     </div>
@@ -1079,15 +1076,6 @@ if (!musical) return (
               style={{ background: "none", border: "1px dashed #ccc", borderRadius: "6px", padding: "8px 16px", fontFamily: "var(--fonte-corpo)", fontSize: "13px", color: "#888", cursor: "pointer" }}>
               + Adicionar temporada
             </button>
-            {temporadasEdicao.length > 0 && (
-              <div style={{ display: "flex", alignItems: "center", gap: "8px", marginTop: "12px" }}>
-                <input type="checkbox" id="cartazConferidoHoje" checked={cartazConferidoHoje} onChange={e => setCartazConferidoHoje(e.target.checked)} style={{ width: "18px", height: "18px", cursor: "pointer" }} />
-                <label htmlFor="cartazConferidoHoje" style={{ fontSize: "14px", color: "#333", cursor: "pointer" }}>
-                  Conferi as informações hoje, mesmo sem mudar nada
-                  {musical.cartazConferidoEm && <span style={{ color: "#999" }}> (última conferência: {musical.cartazConferidoEm.split("-").reverse().join("/")})</span>}
-                </label>
-              </div>
-            )}
           </div>
 
           {/* Editor de músicas */}
