@@ -13,6 +13,7 @@ import { encontrarTeatroPorNome } from "../data/teatros";
 import { ehAdmin } from "../admins";
 import ModalContribuir, { registrarAvaliacao } from "../components/ModalContribuir";
 import { ESSENCIAIS, ESSENCIAL_CAMPO, COMPLEMENTARES, TIPOS_OBRA, montarEquipeDeStrings, extrairIdYoutube, rotuloAlbum, premiosDeDocumento, lerMusicas, NOMES_ATOS } from "../musicalSchema";
+import Ingresso, { BotaoIngressos, hojeSP, numerarSessoes, teatrosDoMusical, formatarDataIngresso } from "../components/Ingresso";
 
 function nomesClicaveis(texto) {
   if (!texto) return null
@@ -205,6 +206,7 @@ function Musical() {
   const [novoTeatro, setNovoTeatro] = useState("")
   const [novaSessaoPublica, setNovaSessaoPublica] = useState(true)
   const [salvandoSessao, setSalvandoSessao] = useState(false)
+  const [mostrarTodosIngressos, setMostrarTodosIngressos] = useState(false)
 
   useEffect(() => {
     onAuthStateChanged(auth, (user) => { setUsuario(user); setAuthResolved(true) })
@@ -280,6 +282,7 @@ function Musical() {
           return da > db2 ? -1 : 1
         })
       setSessoes(lista)
+      setMostrarTodosIngressos(false)
     }
     buscarSessoes()
   }, [usuario, id])
@@ -685,9 +688,22 @@ async function fazerUploadCapa(arquivo) {
         return da > db2 ? -1 : 1
       })
     )
-    setNovaData(""); setNovoAssento(""); setNovoTeatro(""); setNovaSessaoPublica(true)
-    setMostrarFormSessao(false); setSalvandoSessao(false)
-    mostrarToast("Sessão registrada!")
+    fecharFormSessao()
+    setMostrarTodosIngressos(true)
+    setSalvandoSessao(false)
+    mostrarToast(novaSessao.data > hojeSP() ? "Ingresso guardado! Bom espetáculo." : "Sessão registrada!")
+  }
+
+  // Abre o formulário já com o teatro preenchido quando o musical só passou por um teatro.
+  function abrirFormSessao() {
+    const lista = teatrosDoMusical(musical)
+    setNovoTeatro(lista.length === 1 ? lista[0] : "")
+    setMostrarFormSessao(true)
+  }
+
+  function fecharFormSessao() {
+    setMostrarFormSessao(false)
+    setNovaData(""); setNovoHorario(""); setNovoAssento(""); setNovoTeatro(""); setNovaSessaoPublica(true)
   }
 
   async function deletarSessao(sessaoId) {
@@ -695,20 +711,6 @@ async function fazerUploadCapa(arquivo) {
     await deleteDoc(doc(db, "usuarios", usuario.uid, "sessoesAssistidas", sessaoId))
     setSessoes(prev => prev.filter(s => s.id !== sessaoId))
     mostrarToast("Sessão removida.")
-  }
-
-  function formatarData(dataStr) {
-    if (!dataStr) return ""
-    const [ano, mes, dia] = dataStr.split("-")
-    return `${dia}/${mes}/${ano}`
-  }
-
-  function labelChip(s) {
-    let label = formatarData(s.data)
-    if (s.horario) label += ` · ${s.horario}`
-    if (s.teatro) label += ` · ${s.teatro}`
-    if (s.assento) label += ` · ${s.assento}`
-    return label
   }
 
   async function gerarImagem() {
@@ -818,6 +820,8 @@ if (!musical) return (
   const musicosExibicao = Array.isArray(musical.musicos) ? musical.musicos.filter(m => m.local && m.nomes && m.nomes.length > 0) : []
   const temBlocoEquipe = equipeSecundaria.length > 0 || musicosExibicao.length > 0
   const atosMusicas = lerMusicas(musical.musicas)
+  const teatrosSessao = teatrosDoMusical(musical)
+  const teatroUnico = teatrosSessao.length === 1 ? teatrosSessao[0] : ""
 
   const estrelasSVG = (nota) => {
     return [1, 2, 3, 4, 5].map(i => {
@@ -1295,64 +1299,96 @@ if (!musical) return (
             )}
           </div>
 
-          {/* ── SESSÕES ── */}
-          {usuario && jaVi && (
-            <div style={{ marginBottom: "24px", background: "#f5f5f0", border: "1px solid #e8e8e4", borderRadius: "10px", padding: "16px 20px" }}>
-              <p style={{ fontSize: "11px", fontWeight: "700", color: "var(--cor-titulo)", textTransform: "uppercase", letterSpacing: "1px", marginBottom: "12px" }}>📅 Suas sessões</p>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginBottom: mostrarFormSessao ? "16px" : "0" }}>
-                {sessoes.map(s => (
-                  <div key={s.id} style={{ display: "inline-flex", alignItems: "center", gap: "8px", background: "#fff", border: "1px solid #e8e8e4", borderRadius: "99px", padding: "6px 14px" }}>
-                    <span style={{ fontSize: "13px", fontWeight: "500", color: "#1a1a1a" }}>{labelChip(s)}</span>
-                    <span style={{ fontSize: "11px", color: s.publico ? "#5a9e6f" : "#aaa" }}>{s.publico ? "🌐" : "🔒"}</span>
-                    <button onClick={() => deletarSessao(s.id)} style={{ background: "none", border: "none", color: "#ccc", cursor: "pointer", fontSize: "13px", padding: "0", lineHeight: 1, display: "flex", alignItems: "center" }} title="Remover sessão">✕</button>
+          {/* ── SESSÕES (ingressos) ── */}
+          {/* Aparece depois do "Já vi" (avaliar também marca "Já vi").
+              Fica recolhida num botão; os ingressos só aparecem ao clicar. */}
+          {usuario && jaVi && (() => {
+            const hoje = hojeSP()
+            const numeros = numerarSessoes(sessoes, hoje)
+            const total = sessoes.length
+            const resumo = total === 0
+              ? "Guarde aqui o ingresso da sessão que você viu."
+              : `${total} ${total === 1 ? "sessão registrada" : "sessões registradas"} · última em ${formatarDataIngresso(sessoes[0].data)}`
+            const clicarBotao = () => {
+              if (total === 0) { mostrarFormSessao ? fecharFormSessao() : abrirFormSessao(); return }
+              setMostrarTodosIngressos(prev => !prev)
+            }
+            const rotuloCampo = { display: "block", fontSize: "14px", color: "#555", marginBottom: "4px" }
+            const estiloCampoSessao = { width: "100%", boxSizing: "border-box", padding: "9px 10px", border: "1px solid #d9d4c8", borderRadius: "6px", fontFamily: "var(--fonte-corpo)", fontSize: "15px", outline: "none", background: "#fff" }
+            return (
+              <div style={{ marginBottom: "32px" }}>
+                <BotaoIngressos total={total} resumo={resumo} aberto={mostrarTodosIngressos || (total === 0 && mostrarFormSessao)} onClick={clicarBotao} />
+
+                {mostrarTodosIngressos && total > 0 && (
+                  <div style={{ marginTop: "18px" }}>
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 340px), 1fr))", gap: "18px", marginBottom: "14px" }}>
+                      {sessoes.map(s => (
+                        <div key={s.id}>
+                          <Ingresso
+                            titulo={musical.titulo}
+                            teatro={s.teatro || teatroUnico}
+                            data={s.data}
+                            horario={s.horario}
+                            assento={s.assento}
+                            vez={numeros[s.id]}
+                            emBreve={s.data > hoje}
+                            privado={!s.publico}
+                          />
+                          <button onClick={() => deletarSessao(s.id)}
+                            style={{ background: "none", border: "none", padding: "6px 0 0", fontFamily: "var(--fonte-corpo)", fontSize: "13px", color: "#999", cursor: "pointer", textDecoration: "underline" }}>
+                            Remover
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                    {!mostrarFormSessao && (
+                      <button onClick={abrirFormSessao}
+                        style={{ display: "inline-flex", alignItems: "center", gap: "8px", background: "transparent", color: "#0a2c59", border: "1.5px solid #0a2c59", borderRadius: "8px", padding: "10px 18px", fontFamily: "var(--fonte-corpo)", fontSize: "15px", fontWeight: 600, cursor: "pointer" }}>
+                        + Registrar outra sessão
+                      </button>
+                    )}
                   </div>
-                ))}
-                {!mostrarFormSessao && (
-                  <button onClick={() => setMostrarFormSessao(true)}
-                    style={{ display: "inline-flex", alignItems: "center", gap: "6px", background: "none", border: "1px dashed #ccc", borderRadius: "99px", padding: "6px 14px", fontFamily: "var(--fonte-corpo)", fontSize: "13px", color: "#888", cursor: "pointer" }}>
-                    + Nova sessão
-                  </button>
+                )}
+
+                {mostrarFormSessao && (
+                  <div style={{ background: "#fff", border: "1px solid #e2ddd2", borderRadius: "10px", padding: "16px", maxWidth: "560px", boxSizing: "border-box", marginTop: "14px" }}>
+                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", marginBottom: "12px" }}>
+                      <div>
+                        <label style={rotuloCampo}>Data</label>
+                        <input type="date" value={novaData} onChange={e => setNovaData(e.target.value)} style={estiloCampoSessao} />
+                      </div>
+                      <div>
+                        <label style={rotuloCampo}>Horário (opcional)</label>
+                        <input type="time" value={novoHorario} onChange={e => setNovoHorario(e.target.value)} style={estiloCampoSessao} />
+                      </div>
+                      <div style={{ gridColumn: "1 / -1" }}>
+                        <label style={rotuloCampo}>Teatro (opcional)</label>
+                        <input type="text" list="teatros-do-musical" value={novoTeatro} onChange={e => setNovoTeatro(e.target.value)} placeholder="ex: Teatro Santander" style={estiloCampoSessao} />
+                        <datalist id="teatros-do-musical">
+                          {teatrosSessao.map(t => <option key={t} value={t} />)}
+                        </datalist>
+                      </div>
+                      <div style={{ gridColumn: "1 / -1" }}>
+                        <label style={rotuloCampo}>Assento (opcional)</label>
+                        <input type="text" value={novoAssento} onChange={e => setNovoAssento(e.target.value)} placeholder="ex: Plateia A, fileira 10, cadeira 5" style={estiloCampoSessao} />
+                      </div>
+                    </div>
+                    <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "14px" }}>
+                      <span style={{ fontSize: "14px", color: "#555" }}>{novaSessaoPublica ? "Público: aparece no seu perfil" : "Privado: só você vê"}</span>
+                      <div onClick={() => setNovaSessaoPublica(prev => !prev)}
+                        style={{ width: "40px", height: "22px", borderRadius: "11px", cursor: "pointer", backgroundColor: novaSessaoPublica ? "#F5C518" : "#ccc", position: "relative", transition: "background 0.2s", flexShrink: 0 }}>
+                        <div style={{ width: "16px", height: "16px", borderRadius: "50%", backgroundColor: "#fff", position: "absolute", top: "3px", left: novaSessaoPublica ? "21px" : "3px", transition: "left 0.2s" }} />
+                      </div>
+                    </div>
+                    <div style={{ display: "flex", gap: "10px" }}>
+                      <button onClick={salvarSessao} disabled={salvandoSessao} className="btn-comentar" style={{ fontSize: "14px", padding: "8px 18px" }}>{salvandoSessao ? "Salvando..." : "Salvar"}</button>
+                      <button onClick={fecharFormSessao} className="btn-sair" style={{ fontSize: "14px", padding: "8px 18px" }}>Cancelar</button>
+                    </div>
+                  </div>
                 )}
               </div>
-              {mostrarFormSessao && (
-                <div style={{ background: "#fff", border: "1px solid #e8e8e4", borderRadius: "8px", padding: "14px 16px" }}>
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: "12px", marginBottom: "12px" }}>
-                    <div style={{ flex: "1 1 130px" }}>
-                      <label style={{ display: "block", fontSize: "12px", color: "#888", marginBottom: "4px" }}>Data</label>
-                      <input type="date" value={novaData} onChange={e => setNovaData(e.target.value)}
-                        style={{ width: "100%", padding: "8px 10px", border: "1px solid #e8e8e4", borderRadius: "6px", fontFamily: "var(--fonte-corpo)", fontSize: "14px", outline: "none" }} />
-                    </div>
-                    <div style={{ flex: "1 1 100px" }}>
-                      <label style={{ display: "block", fontSize: "12px", color: "#888", marginBottom: "4px" }}>Horário (opcional)</label>
-                      <input type="time" value={novoHorario} onChange={e => setNovoHorario(e.target.value)}
-                        style={{ width: "100%", padding: "8px 10px", border: "1px solid #e8e8e4", borderRadius: "6px", fontFamily: "var(--fonte-corpo)", fontSize: "14px", outline: "none" }} />
-                    </div>
-                    <div style={{ flex: "2 1 180px" }}>
-                      <label style={{ display: "block", fontSize: "12px", color: "#888", marginBottom: "4px" }}>Teatro (opcional)</label>
-                      <input type="text" value={novoTeatro} onChange={e => setNovoTeatro(e.target.value)} placeholder="ex: Teatro Santander"
-                        style={{ width: "100%", padding: "8px 10px", border: "1px solid #e8e8e4", borderRadius: "6px", fontFamily: "var(--fonte-corpo)", fontSize: "14px", outline: "none" }} />
-                    </div>
-                    <div style={{ flex: "2 1 180px" }}>
-                      <label style={{ display: "block", fontSize: "12px", color: "#888", marginBottom: "4px" }}>Assento (opcional)</label>
-                      <input type="text" value={novoAssento} onChange={e => setNovoAssento(e.target.value)} placeholder="ex: Plateia A, fileira 10, cadeira 5"
-                        style={{ width: "100%", padding: "8px 10px", border: "1px solid #e8e8e4", borderRadius: "6px", fontFamily: "var(--fonte-corpo)", fontSize: "14px", outline: "none" }} />
-                    </div>
-                  </div>
-                  <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "14px" }}>
-                    <span style={{ fontSize: "13px", color: "#666" }}>{novaSessaoPublica ? "🌐 Público — visível no seu perfil" : "🔒 Privado — só você vê"}</span>
-                    <div onClick={() => setNovaSessaoPublica(prev => !prev)}
-                      style={{ width: "40px", height: "22px", borderRadius: "11px", cursor: "pointer", backgroundColor: novaSessaoPublica ? "#F5C518" : "#ccc", position: "relative", transition: "background 0.2s", flexShrink: 0 }}>
-                      <div style={{ width: "16px", height: "16px", borderRadius: "50%", backgroundColor: "#fff", position: "absolute", top: "3px", left: novaSessaoPublica ? "21px" : "3px", transition: "left 0.2s" }} />
-                    </div>
-                  </div>
-                  <div style={{ display: "flex", gap: "10px" }}>
-                    <button onClick={salvarSessao} disabled={salvandoSessao} className="btn-comentar" style={{ fontSize: "13px", padding: "7px 16px" }}>{salvandoSessao ? "Salvando..." : "Salvar"}</button>
-                    <button onClick={() => { setMostrarFormSessao(false); setNovaData(""); setNovoHorario(""); setNovoAssento(""); setNovaSessaoPublica(true) }} className="btn-sair" style={{ fontSize: "13px", padding: "7px 16px" }}>Cancelar</button>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
+            )
+          })()}
 
           {/* ── SINOPSE ── */}
           {musical.sinopse && (

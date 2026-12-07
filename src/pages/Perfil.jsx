@@ -9,6 +9,7 @@ import { lerIndiceHome } from "../indiceHome"
 import CropperFoto from "../components/CropperFoto"
 import html2canvas from "html2canvas"
 import logoCard from "../assets/mcdb-logo-card.png"
+import Ingresso, { hojeSP, numerarSessoes, teatrosDoMusical } from "../components/Ingresso"
 
 function SeloVerificado({ tamanho = 20 }) {
   return (
@@ -148,6 +149,8 @@ const [reacoesPublicas, setReacoesPublicas] = useState(true)
   const [sessoesPorMusical, setSessoesPorMusical] = useState({})
   const [sessoesExpandidas, setSessoesExpandidas] = useState({})
   const [tabAtiva, setTabAtiva] = useState("avaliacoes")
+  const [authResolvido, setAuthResolvido] = useState(false)
+  const abaInicialDefinidaRef = useRef(null)
 
   // Filtro da aba "Já vi / Não vi"
   const [filtroVistos, setFiltroVistos] = useState("ja-vi") // "ja-vi" | "sem-avaliacao" | "nao-vi"
@@ -187,7 +190,7 @@ const [reacoesPublicas, setReacoesPublicas] = useState(true)
   }
 
   useEffect(() => {
-    onAuthStateChanged(auth, (user) => setUsuarioLogado(user))
+    onAuthStateChanged(auth, (user) => { setUsuarioLogado(user); setAuthResolvido(true) })
   }, [])
 
   useEffect(() => {
@@ -296,6 +299,19 @@ setReacoesPublicas(data.reacoesPublicas ?? true)
 
     buscarDados()
   }, [userId])
+
+  // ── Aba inicial ──
+  // No perfil de outra pessoa a aba "Avaliações" só mostraria o aviso de privacidade.
+  // Abre em "Ingressos" quando há sessões públicas; senão, em "Já vi / Não vi".
+  // Roda uma vez por perfil visitado, depois que os dados e o login carregaram.
+  useEffect(() => {
+    if (carregando || !authResolvido) return
+    if (abaInicialDefinidaRef.current === userId) return
+    abaInicialDefinidaRef.current = userId
+    if (usuarioLogado && usuarioLogado.uid === userId) { setTabAtiva("avaliacoes"); return }
+    const temSessoesPublicas = Object.values(sessoesPorMusical).some(lista => lista.some(s => s.publico))
+    setTabAtiva(temSessoesPublicas ? "sessoes" : "vistos")
+  }, [carregando, authResolvido, usuarioLogado, userId, sessoesPorMusical])
 
   // ── Carrega o "já vi", "quero ver" e as listas de QUEM ESTÁ LOGADO ──
   // É o que alimenta a barra de cartaz, independente de qual perfil você está vendo.
@@ -996,6 +1012,9 @@ async function toggleVerificado() {
     ? (votos.reduce((acc, v) => acc + v.estrelas, 0) / votos.length).toFixed(1)
     : null
 
+  const totalIngressos = Object.values(sessoesPorMusical)
+    .reduce((acc, lista) => acc + (isProprioPerfil ? lista.length : lista.filter(s => s.publico).length), 0)
+
   const votosIds = votos.map(v => v.musicalId)
   const jaViSemAvaliacao = jaVi.filter(item => !votosIds.includes(item.musicalId))
   const jaViExibidos = (isProprioPerfil && filtroVistos === "sem-avaliacao") ? jaViSemAvaliacao : jaVi
@@ -1542,10 +1561,10 @@ async function toggleVerificado() {
       <nav aria-label="Seções do perfil" style={{ display: "flex", gap: "4px", borderBottom: "2px solid #ddd7ca", marginBottom: "20px", overflowX: "auto", overflowY: "hidden", flexWrap: "nowrap", WebkitOverflowScrolling: "touch", scrollbarWidth: "none" }}>
         {[
           { id: "avaliacoes", label: "Avaliações", total: votos.length },
+          { id: "sessoes", label: "Ingressos", total: totalIngressos },
           ...(reacoesPublicas || isProprioPerfil ? [{ id: "reacoes", label: "Recomendados", total: reacoesUsuario.gostei.length }] : []),
           { id: "vistos", label: "Já vi / Não vi", total: null },
           { id: "listas", label: "Listas", total: listas.length },
-          { id: "sessoes", label: "Minhas Sessões", total: null },
           { id: "comentarios", label: "Comentários", total: comentarios.length },
         ].map(tab => {
           const ativa = tabAtiva === tab.id
@@ -1855,47 +1874,72 @@ async function toggleVerificado() {
       )}
 
       {tabAtiva === "sessoes" && (() => {
-        const musicaisComSessoes = Object.entries(sessoesPorMusical)
-          .map(([mid, sessoes]) => {
-            const visiveis = isProprioPerfil ? sessoes : sessoes.filter(s => s.publico)
-            return { mid, sessoes: visiveis }
-          })
-          .filter(({ sessoes }) => sessoes.length > 0)
-          .sort((a, b) => {
-            const aData = a.sessoes[0].data + (a.sessoes[0].horario || "")
-            const bData = b.sessoes[0].data + (b.sessoes[0].horario || "")
-            return aData > bData ? -1 : 1
-          })
+        const hoje = hojeSP()
+        const ingressos = []
+        Object.entries(sessoesPorMusical).forEach(([mid, sessoes]) => {
+          const visiveis = isProprioPerfil ? sessoes : sessoes.filter(s => s.publico)
+          if (visiveis.length === 0) return
+          const m = musicais[mid]
+          const teatros = teatrosDoMusical(m)
+          const teatroUnico = teatros.length === 1 ? teatros[0] : ""
+          // "Sua Nª vez" conta só as sessões que este visitante pode ver
+          const numeros = numerarSessoes(visiveis, hoje)
+          visiveis.forEach(s => ingressos.push({
+            ...s,
+            mid,
+            tituloExibido: m?.titulo || s.titulo || "",
+            teatroExibido: s.teatro || teatroUnico,
+            vez: numeros[s.id],
+          }))
+        })
 
-        if (musicaisComSessoes.length === 0) return (
+        if (ingressos.length === 0) return (
           <p className="login-aviso">
             {isProprioPerfil
-              ? "Você ainda não registrou nenhuma sessão. Na página de um musical, marque como \"Já vi\" e clique em \"+ Adicionar sessão\"."
-              : "Este usuário não tem sessões públicas."}
+              ? "Você ainda não registrou nenhuma sessão. Na página de um musical que você já viu, toque no ingresso em \"Suas sessões\"."
+              : "Este usuário não tem ingressos públicos."}
           </p>
         )
 
+        // Mais recentes primeiro, agrupados por ano
+        ingressos.sort((a, b) => ((a.data + (a.horario || "")) > (b.data + (b.horario || "")) ? -1 : 1))
+        const porAno = []
+        ingressos.forEach(s => {
+          const ano = (s.data || "").slice(0, 4) || "Sem data"
+          const grupo = porAno.find(g => g.ano === ano)
+          if (grupo) grupo.itens.push(s)
+          else porAno.push({ ano, itens: [s] })
+        })
+
         return (
-          <div style={{ display: "flex", flexDirection: "column", gap: "0" }}>
-            {musicaisComSessoes.map(({ mid, sessoes }) => {
-              const m = musicais[mid] || { id: mid, titulo: mid }
-              return (
-                <div key={mid} style={{ borderBottom: "1px solid #e8e8e4", padding: "14px 0" }}>
-                  <a href={"/musical/" + mid} style={{ fontFamily: "var(--fonte-titulo)", fontSize: "16px", fontWeight: "700", color: "#1a1a1a", textDecoration: "none" }}
-                    onMouseOver={e => e.currentTarget.style.color = "#b8960a"}
-                    onMouseOut={e => e.currentTarget.style.color = "#1a1a1a"}>
-                    {m.titulo}
-                  </a>
-                  <div style={{ marginTop: "6px", display: "flex", flexDirection: "column", gap: "4px" }}>
-                    {sessoes.map(s => (
-                      <p key={s.id} style={{ fontSize: "13px", color: "#555", margin: 0 }}>
-                        • {formatarData(s.data)}{s.horario ? ` às ${s.horario}` : ""}{s.teatro ? ` · ${s.teatro}` : ""}{s.assento ? ` · 🪑 ${s.assento}` : ""}
-                      </p>
-                    ))}
-                  </div>
+          <div>
+            {porAno.map(grupo => (
+              <section key={grupo.ano} style={{ marginBottom: "32px" }}>
+                <h2 style={{ fontFamily: "var(--fonte-titulo)", fontSize: "32px", fontWeight: 600, color: "var(--cor-titulo)", margin: "0 0 14px", lineHeight: 1.1 }}>
+                  {grupo.ano}
+                  <span style={{ fontFamily: "var(--fonte-corpo)", fontSize: "16px", fontWeight: 400, color: "#777", marginLeft: "12px" }}>
+                    {grupo.itens.length} {grupo.itens.length === 1 ? "ingresso" : "ingressos"}
+                  </span>
+                </h2>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 340px), 1fr))", gap: "18px" }}>
+                  {grupo.itens.map(s => (
+                    <a key={s.id} href={"/musical/" + s.mid} style={{ display: "block", height: "100%", textDecoration: "none", color: "inherit" }}>
+                      <Ingresso
+                        titulo={s.tituloExibido}
+                        teatro={s.teatroExibido}
+                        data={s.data}
+                        horario={s.horario}
+                        assento={s.assento}
+                        vez={s.vez}
+                        emBreve={s.data > hoje}
+                        privado={isProprioPerfil && !s.publico}
+                        preencher
+                      />
+                    </a>
+                  ))}
                 </div>
-              )
-            })}
+              </section>
+            ))}
           </div>
         )
       })()}
