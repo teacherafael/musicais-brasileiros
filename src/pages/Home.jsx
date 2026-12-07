@@ -49,14 +49,16 @@ function montarDestaques(lista) {
   return [...ordenarPorBayesiana(emCartaz), ...estreias]
 }
 
-// Linha embaixo da capa no carrossel: cidade, até quando ou data de estreia
+// Linha embaixo da capa no carrossel: cidade, até quando ou data de estreia.
+// O marginTop "auto" empurra a legenda para o pé do card, então ela fica na
+// mesma altura em todos, tenha o título uma ou duas linhas.
 function LegendaCartaz({ info }) {
   if (!info) return null
   const { temporada: t, situacao, ultimas } = info
   const estreia = situacao === "estreia-proxima"
   const texto = estreia ? `Estreia ${dataCurta(t.inicio)}` : t.fim ? `Até ${dataCurta(t.fim)}` : "Em cartaz"
   return (
-    <div style={{ width: "140px", marginTop: "6px" }}>
+    <div style={{ width: "140px", marginTop: "auto", paddingTop: "6px" }}>
       {ultimas && (
         <span style={{ display: "inline-block", background: "#0a2c59", color: "#F5C518", fontSize: "13px", fontWeight: 700, borderRadius: "4px", padding: "2px 8px", marginBottom: "4px" }}>Últimas sessões</span>
       )}
@@ -473,7 +475,7 @@ function scrollDestaques(direcao) {
     <div ref={carrosselDestaquesRef} onScroll={atualizarBotoesDestaques} style={{ display: "flex", gap: "16px", overflowX: "auto", overflowY: "visible", paddingBottom: "8px", scrollbarWidth: "none", msOverflowStyle: "none", scrollSnapType: "x mandatory" }}>
       {carregando
         ? Array.from({ length: 4 }).map((_, i) => <CardSkeletonPequeno key={i} />)
-        : destaquesVisiveis.map(m => <div key={m.id} style={{ scrollSnapAlign: "start", flexShrink: 0 }}><CardMusical musical={m} tamanho="pequeno" mostrarSeloMC dropdownAberto={dropdownListasAberto === m.id} {...cardProps} /><LegendaCartaz info={m.cartazAtual} /></div>)}
+        : destaquesVisiveis.map(m => <div key={m.id} style={{ scrollSnapAlign: "start", flexShrink: 0, display: "flex", flexDirection: "column" }}><CardMusical musical={m} tamanho="pequeno" mostrarSeloMC dropdownAberto={dropdownListasAberto === m.id} {...cardProps} /><LegendaCartaz info={m.cartazAtual} /></div>)}
     </div>
   </div>
 )}
