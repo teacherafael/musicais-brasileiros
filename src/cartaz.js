@@ -45,7 +45,8 @@ export function cidadeDoTeatro(nomeTeatro) {
   return t ? t.cidade : ""
 }
 
-// Limpa as temporadas do editor antes de gravar. Precisa ter teatro e início.
+// Limpa as temporadas do editor antes de gravar. Só o teatro é obrigatório:
+// sem início, a temporada conta como já estreada.
 export function limparTemporadas(lista) {
   return (lista || [])
     .map(t => ({
@@ -55,7 +56,7 @@ export function limparTemporadas(lista) {
       horarios: (t.horarios || "").trim(),
       linkIngressos: (t.linkIngressos || "").trim(),
     }))
-    .filter(t => t.teatro && t.inicio)
+    .filter(t => t.teatro)
     .sort((a, b) => (a.inicio < b.inicio ? -1 : 1))
 }
 
@@ -72,11 +73,11 @@ export function cartazParaIndice(temporadas) {
 
 // Situação de uma temporada em relação a hoje:
 // "encerrada", "em-cartaz", "estreia-proxima" (até DIAS_ANTES_DA_ESTREIA) ou "futura"
-// Sem data de fim = temporada sem data para acabar.
+// Sem data de início = já estreou. Sem data de fim = sem data para acabar.
 export function situacaoTemporada(t, hoje) {
-  if (!t || !t.inicio) return null
+  if (!t) return null
   if (t.fim && t.fim < hoje) return "encerrada"
-  if (t.inicio <= hoje) return "em-cartaz"
+  if (!t.inicio || t.inicio <= hoje) return "em-cartaz"
   if (t.inicio <= somarDias(hoje, DIAS_ANTES_DA_ESTREIA)) return "estreia-proxima"
   return "futura"
 }
@@ -101,6 +102,6 @@ export function temporadaDoCarrossel(temporadas, hoje) {
 // Temporadas que aparecem no bloco "Onde ver" (todas que não acabaram)
 export function temporadasVisiveis(temporadas, hoje) {
   return (Array.isArray(temporadas) ? temporadas : [])
-    .filter(t => t.inicio && situacaoTemporada(t, hoje) !== "encerrada")
+    .filter(t => situacaoTemporada(t, hoje) !== "encerrada")
     .sort((a, b) => (a.inicio < b.inicio ? -1 : 1))
 }

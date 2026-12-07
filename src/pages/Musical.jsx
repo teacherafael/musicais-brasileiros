@@ -1023,7 +1023,7 @@ if (!musical) return (
               Em cartaz (temporadas)
             </label>
             <p style={{ fontSize: "13px", color: "#888", marginTop: 0, marginBottom: "12px", lineHeight: 1.5 }}>
-              O musical entra no carrossel EM CARTAZ 30 dias antes do início (com "Estreia") e sai sozinho depois do fim. Sem data de fim, fica até você preencher. Depois de salvar, clique em "Atualizar índice da Home" no /admin.
+              O musical entra no carrossel EM CARTAZ 30 dias antes do início (com "Estreia") e sai sozinho depois do fim. Sem início, conta como já estreado. Sem fim, fica até você preencher. Depois de salvar, clique em "Atualizar índice da Home" no /admin.
             </p>
             <datalist id="teatros-cadastrados">
               {TEATROS_CADASTRADOS.map(t => <option key={t.id} value={t.nomeOficial} />)}
@@ -1046,7 +1046,7 @@ if (!musical) return (
                       )}
                     </div>
                     <div style={{ minWidth: 0 }}>
-                      <label style={rotulo}>Início</label>
+                      <label style={rotulo}>Início (opcional)</label>
                       <input type="date" value={item.inicio} onChange={e => mudar("inicio", e.target.value)} style={estiloCampo} />
                     </div>
                     <div style={{ minWidth: 0 }}>
@@ -1062,6 +1062,9 @@ if (!musical) return (
                       <input type="text" value={item.linkIngressos} onChange={e => mudar("linkIngressos", e.target.value)} placeholder="https://..." style={estiloCampo} />
                     </div>
                   </div>
+                  {item.teatro.trim() && !item.inicio && !item.fim && (
+                    <p style={{ fontSize: "13px", color: "#cc7a00", margin: "8px 0 0" }}>Sem início e sem fim, o musical fica no carrossel até você preencher o fim ou remover a temporada.</p>
+                  )}
                   {item.inicio && item.fim && item.fim < item.inicio && (
                     <p style={{ fontSize: "13px", color: "#cc0000", margin: "8px 0 0" }}>O fim está antes do início.</p>
                   )}
