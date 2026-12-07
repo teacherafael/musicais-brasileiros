@@ -49,23 +49,26 @@ function montarDestaques(lista) {
   return [...ordenarPorBayesiana(emCartaz), ...estreias]
 }
 
-// Linha embaixo da capa no carrossel: cidade, até quando ou data de estreia.
-// O marginTop "auto" empurra a legenda para o pé do card, então ela fica na
-// mesma altura em todos, tenha o título uma ou duas linhas.
-function LegendaCartaz({ info }) {
+// Legenda embaixo da capa no carrossel: cidade e até quando (ou data de estreia),
+// e o selo "Últimas sessões" logo abaixo. O marginTop "auto" empurra a legenda
+// para o pé do card, e "reservarSelo" guarda o espaço do selo nos cards que não
+// têm, para a linha da cidade ficar na mesma altura em todos.
+function LegendaCartaz({ info, reservarSelo }) {
   if (!info) return null
   const { temporada: t, situacao, ultimas } = info
   const estreia = situacao === "estreia-proxima"
   const texto = estreia ? `Estreia ${dataCurta(t.inicio)}` : t.fim ? `Até ${dataCurta(t.fim)}` : "Em cartaz"
   return (
     <div style={{ width: "140px", marginTop: "auto", paddingTop: "6px" }}>
-      {ultimas && (
-        <span style={{ display: "inline-block", background: "#0a2c59", color: "#F5C518", fontSize: "13px", fontWeight: 700, borderRadius: "4px", padding: "2px 8px", marginBottom: "4px" }}>Últimas sessões</span>
-      )}
       <p style={{ margin: 0, fontSize: "13px", color: "#555", lineHeight: 1.35 }}>
         {t.cidade && <span style={{ color: "#1a1a1a", fontWeight: 600 }}>{t.cidade} · </span>}
         <span style={estreia ? { color: "#b8960a", fontWeight: 700 } : undefined}>{texto}</span>
       </p>
+      {ultimas ? (
+        <span style={{ display: "inline-block", background: "#0a2c59", color: "#F5C518", fontSize: "13px", fontWeight: 700, lineHeight: "20px", borderRadius: "4px", padding: "2px 8px", marginTop: "6px" }}>Últimas sessões</span>
+      ) : reservarSelo ? (
+        <div style={{ height: "24px", marginTop: "6px" }} />
+      ) : null}
     </div>
   )
 }
@@ -385,6 +388,7 @@ function scrollDestaques(direcao) {
   const cidadesCartaz = [...new Set(destaques.map(m => m.cartazAtual?.temporada?.cidade).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt"))
   const filtroCidadeAtivo = cidadesCartaz.length >= 2 && cidadesCartaz.includes(cidadeCartaz)
   const destaquesVisiveis = filtroCidadeAtivo ? destaques.filter(m => m.cartazAtual?.temporada?.cidade === cidadeCartaz) : destaques
+  const algumUltimas = destaquesVisiveis.some(m => m.cartazAtual?.ultimas)
   const recentesIds = [...musicais].filter(m => !destaquesIds.has(m.id)).sort((a, b) => (b.dataCriacao?.seconds || 0) - (a.dataCriacao?.seconds || 0))
   const buscaAtiva = busca.trim() !== "" || filtroAno !== ""
   const idsExcluidos = buscaAtiva ? new Set() : new Set([...destaquesIds])
@@ -475,7 +479,7 @@ function scrollDestaques(direcao) {
     <div ref={carrosselDestaquesRef} onScroll={atualizarBotoesDestaques} style={{ display: "flex", gap: "16px", overflowX: "auto", overflowY: "visible", paddingBottom: "8px", scrollbarWidth: "none", msOverflowStyle: "none", scrollSnapType: "x mandatory" }}>
       {carregando
         ? Array.from({ length: 4 }).map((_, i) => <CardSkeletonPequeno key={i} />)
-        : destaquesVisiveis.map(m => <div key={m.id} style={{ scrollSnapAlign: "start", flexShrink: 0, display: "flex", flexDirection: "column" }}><CardMusical musical={m} tamanho="pequeno" mostrarSeloMC dropdownAberto={dropdownListasAberto === m.id} {...cardProps} /><LegendaCartaz info={m.cartazAtual} /></div>)}
+        : destaquesVisiveis.map(m => <div key={m.id} style={{ scrollSnapAlign: "start", flexShrink: 0, display: "flex", flexDirection: "column" }}><CardMusical musical={m} tamanho="pequeno" mostrarSeloMC dropdownAberto={dropdownListasAberto === m.id} {...cardProps} /><LegendaCartaz info={m.cartazAtual} reservarSelo={algumUltimas} /></div>)}
     </div>
   </div>
 )}
