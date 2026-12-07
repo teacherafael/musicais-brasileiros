@@ -9,7 +9,8 @@ import PainelDebugAdmin from "../components/PainelDebugAdmin"
 import html2canvas from "html2canvas"
 import logoCartao from "../assets/mcdb-logo-card.png"
 import { Link } from "react-router-dom";
-import { encontrarTeatroPorNome } from "../data/teatros";
+import { encontrarTeatroPorNome, teatros as TEATROS_CADASTRADOS } from "../data/teatros";
+import { dataDeHojeSP, dataCurta, limparTemporadas, situacaoTemporada, ehUltimasSessoes, temporadasVisiveis } from "../cartaz";
 import { ehAdmin } from "../admins";
 import ModalContribuir, { registrarAvaliacao } from "../components/ModalContribuir";
 import { ESSENCIAIS, ESSENCIAL_CAMPO, COMPLEMENTARES, TIPOS_OBRA, montarEquipeDeStrings, extrairIdYoutube, rotuloAlbum, premiosDeDocumento, lerMusicas, NOMES_ATOS } from "../musicalSchema";
@@ -184,6 +185,8 @@ function Musical() {
   const [fontesEdicao, setFontesEdicao] = useState([])
   const [premiosEdicao, setPremiosEdicao] = useState([])
   const [curiosidadesEdicao, setCuriosidadesEdicao] = useState([])
+  const [temporadasEdicao, setTemporadasEdicao] = useState([])
+  const [cartazConferidoHoje, setCartazConferidoHoje] = useState(false)
   const [gerando, setGerando] = useState(false)
   const [enviandoCapa, setEnviandoCapa] = useState(false)
   const [toast, setToast] = useState(null)
@@ -403,6 +406,11 @@ async function fazerUploadCapa(arquivo) {
     setFontesEdicao(fontesExistentes.map(f => ({ descricao: f.descricao || "", link: f.link || "" })))
     setPremiosEdicao(premiosDeDocumento(musical))
     setCuriosidadesEdicao(Array.isArray(musical.curiosidades) ? musical.curiosidades : [])
+    setTemporadasEdicao((Array.isArray(musical.temporadasCartaz) ? musical.temporadasCartaz : []).map(t => ({
+      teatro: t.teatro || "", inicio: t.inicio || "", fim: t.fim || "",
+      horarios: t.horarios || "", linkIngressos: t.linkIngressos || ""
+    })))
+    setCartazConferidoHoje(false)
     setEditandoMusical(true)
   }
 
@@ -483,8 +491,20 @@ async function fazerUploadCapa(arquivo) {
       })
       .filter(v => v.id)
 
+    // Em cartaz: a data de conferência muda quando as temporadas mudam
+    // ou quando a caixa "Conferi hoje" está marcada.
+    const temporadasLimpas = limparTemporadas(temporadasEdicao)
+    const temporadasMudaram = JSON.stringify(temporadasLimpas) !== JSON.stringify(limparTemporadas(musical.temporadasCartaz))
+    const cartazConferidoEm = temporadasLimpas.length === 0
+      ? ""
+      : (temporadasMudaram || cartazConferidoHoje) ? dataDeHojeSP() : (musical.cartazConferidoEm || dataDeHojeSP())
+
     const dadosFinais = {
       ...formEdicao,
+      temporadasCartaz: temporadasLimpas,
+      cartazConferidoEm,
+      // Com temporada cadastrada, quem decide o "em cartaz" são as datas: a estrela manual desliga.
+      ...(temporadasLimpas.length > 0 ? { destaque: false } : {}),
       musicas: (formEdicao.musicas || "").trim(),
       galeria: galeriaLimpa,
       videos: videosLimpos,
@@ -998,6 +1018,76 @@ if (!musical) return (
               style={{ background: "none", border: "1px dashed #ccc", borderRadius: "6px", padding: "8px 16px", fontFamily: "var(--fonte-corpo)", fontSize: "13px", color: "#888", cursor: "pointer" }}>
               + Adicionar teatro
             </button>
+          </div>
+
+          {/* Editor do Em cartaz (temporadas com datas, horários e ingressos) */}
+          <div style={{ marginBottom: "20px", background: "#fafaf7", border: "1px solid #e8e8e4", borderRadius: "10px", padding: "16px" }}>
+            <label style={{ display: "block", fontSize: "13px", fontWeight: "500", color: "#888", textTransform: "uppercase", letterSpacing: "1px", marginBottom: "6px" }}>
+              Em cartaz (temporadas)
+            </label>
+            <p style={{ fontSize: "13px", color: "#888", marginTop: 0, marginBottom: "12px", lineHeight: 1.5 }}>
+              O musical entra no carrossel EM CARTAZ 30 dias antes do início (com "Estreia") e sai sozinho depois do fim. Sem data de fim, fica até você preencher. Depois de salvar, clique em "Atualizar índice da Home" no /admin.
+            </p>
+            <datalist id="teatros-cadastrados">
+              {TEATROS_CADASTRADOS.map(t => <option key={t.id} value={t.nomeOficial} />)}
+            </datalist>
+            {temporadasEdicao.map((item, i) => {
+              const mudar = (chave, valor) => { const novo = [...temporadasEdicao]; novo[i] = { ...novo[i], [chave]: valor }; setTemporadasEdicao(novo) }
+              const teatroAchado = item.teatro.trim() ? encontrarTeatroPorNome(item.teatro) : null
+              const estiloCampo = { width: "100%", boxSizing: "border-box", padding: "10px 12px", border: "1px solid #e8e8e4", borderRadius: "8px", fontFamily: "var(--fonte-corpo)", fontSize: "14px", outline: "none", background: "#fff" }
+              const rotulo = { display: "block", fontSize: "13px", color: "#666", marginBottom: "4px" }
+              return (
+                <div key={i} style={{ background: "#fff", border: "1px solid #e8e8e4", borderRadius: "8px", padding: "12px", marginBottom: "10px" }}>
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
+                    <div style={{ gridColumn: "1 / -1" }}>
+                      <label style={rotulo}>Teatro</label>
+                      <input type="text" list="teatros-cadastrados" value={item.teatro} onChange={e => mudar("teatro", e.target.value)} placeholder="ex: Teatro Santander" style={estiloCampo} />
+                      {item.teatro.trim() && (
+                        teatroAchado
+                          ? <p style={{ fontSize: "13px", color: "#888", margin: "4px 0 0" }}>{teatroAchado.cidade}</p>
+                          : <p style={{ fontSize: "13px", color: "#cc7a00", margin: "4px 0 0" }}>Este teatro não está no teatros.js: a cidade e o endereço não vão aparecer.</p>
+                      )}
+                    </div>
+                    <div>
+                      <label style={rotulo}>Início</label>
+                      <input type="date" value={item.inicio} onChange={e => mudar("inicio", e.target.value)} style={estiloCampo} />
+                    </div>
+                    <div>
+                      <label style={rotulo}>Fim (opcional)</label>
+                      <input type="date" value={item.fim} onChange={e => mudar("fim", e.target.value)} style={estiloCampo} />
+                    </div>
+                    <div style={{ gridColumn: "1 / -1" }}>
+                      <label style={rotulo}>Horários</label>
+                      <input type="text" value={item.horarios} onChange={e => mudar("horarios", e.target.value)} placeholder="ex: Qui e sex 20h · Sáb 16h e 20h · Dom 15h e 19h" style={estiloCampo} />
+                    </div>
+                    <div style={{ gridColumn: "1 / -1" }}>
+                      <label style={rotulo}>Link de ingressos</label>
+                      <input type="text" value={item.linkIngressos} onChange={e => mudar("linkIngressos", e.target.value)} placeholder="https://..." style={estiloCampo} />
+                    </div>
+                  </div>
+                  {item.inicio && item.fim && item.fim < item.inicio && (
+                    <p style={{ fontSize: "13px", color: "#cc0000", margin: "8px 0 0" }}>O fim está antes do início.</p>
+                  )}
+                  <button onClick={() => setTemporadasEdicao(temporadasEdicao.filter((_, idx) => idx !== i))}
+                    style={{ background: "none", border: "none", padding: "8px 0 0", fontFamily: "var(--fonte-corpo)", fontSize: "13px", color: "#cc0000", cursor: "pointer" }}>
+                    Remover temporada
+                  </button>
+                </div>
+              )
+            })}
+            <button onClick={() => setTemporadasEdicao([...temporadasEdicao, { teatro: "", inicio: "", fim: "", horarios: "", linkIngressos: "" }])}
+              style={{ background: "none", border: "1px dashed #ccc", borderRadius: "6px", padding: "8px 16px", fontFamily: "var(--fonte-corpo)", fontSize: "13px", color: "#888", cursor: "pointer" }}>
+              + Adicionar temporada
+            </button>
+            {temporadasEdicao.length > 0 && (
+              <div style={{ display: "flex", alignItems: "center", gap: "8px", marginTop: "12px" }}>
+                <input type="checkbox" id="cartazConferidoHoje" checked={cartazConferidoHoje} onChange={e => setCartazConferidoHoje(e.target.checked)} style={{ width: "18px", height: "18px", cursor: "pointer" }} />
+                <label htmlFor="cartazConferidoHoje" style={{ fontSize: "14px", color: "#333", cursor: "pointer" }}>
+                  Conferi as informações hoje, mesmo sem mudar nada
+                  {musical.cartazConferidoEm && <span style={{ color: "#999" }}> (última conferência: {musical.cartazConferidoEm.split("-").reverse().join("/")})</span>}
+                </label>
+              </div>
+            )}
           </div>
 
           {/* Editor de músicas */}
@@ -1700,6 +1790,52 @@ if (!musical) return (
               </div>
             </div>
           )}
+
+          {/* ── ONDE VER (em cartaz) ── */}
+          {(() => {
+            const hojeCartaz = dataDeHojeSP()
+            const lista = temporadasVisiveis(musical.temporadasCartaz, hojeCartaz)
+            if (lista.length === 0) return null
+            return (
+              <div style={{ marginBottom: "24px" }}>
+                <hr className="divider" />
+                <h2 style={{ fontFamily: "var(--fonte-titulo)", fontSize: "24px", fontWeight: 700, color: "var(--cor-titulo)", margin: "0 0 14px", lineHeight: 1.2 }}>Onde ver</h2>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 320px), 1fr))", gap: "14px" }}>
+                  {lista.map((t, i) => {
+                    const teatro = encontrarTeatroPorNome(t.teatro)
+                    const situacao = situacaoTemporada(t, hojeCartaz)
+                    const ultimas = ehUltimasSessoes(t, hojeCartaz)
+                    const periodo = situacao === "em-cartaz"
+                      ? (t.fim ? `Em cartaz até ${dataCurta(t.fim)}` : "Em cartaz")
+                      : (t.fim ? `Estreia ${dataCurta(t.inicio)} · até ${dataCurta(t.fim)}` : `Estreia ${dataCurta(t.inicio)}`)
+                    const endereco = teatro ? [teatro.endereco, teatro.bairro, teatro.cidade].map(x => (x || "").trim()).filter(Boolean).join(" · ") : ""
+                    return (
+                      <div key={i} style={{ background: "#fff", border: "1px solid #e8e8e4", borderRadius: "12px", padding: "18px" }}>
+                        {ultimas && (
+                          <span style={{ display: "inline-block", background: "#0a2c59", color: "#F5C518", fontSize: "13px", fontWeight: 700, borderRadius: "4px", padding: "3px 10px", marginBottom: "10px" }}>Últimas sessões</span>
+                        )}
+                        <p style={{ fontFamily: "var(--fonte-titulo)", fontSize: "20px", fontWeight: 700, color: "#1a1a1a", margin: "0 0 4px", lineHeight: 1.2 }}>
+                          {teatro ? <Link to={`/teatro/${teatro.id}`} style={{ color: "inherit", textDecoration: "none" }}>{t.teatro}</Link> : t.teatro}
+                        </p>
+                        {endereco && <p style={{ fontSize: "14px", color: "#888", margin: "0 0 12px", lineHeight: 1.4 }}>{endereco}</p>}
+                        <p style={{ fontSize: "15px", fontWeight: 600, color: situacao === "em-cartaz" ? "#1a1a1a" : "#b8960a", margin: "0 0 6px" }}>{periodo}</p>
+                        {t.horarios && <p style={{ fontSize: "15px", color: "#444", margin: "0 0 14px", lineHeight: 1.5 }}>{t.horarios}</p>}
+                        {t.linkIngressos && (
+                          <a href={t.linkIngressos} target="_blank" rel="noopener noreferrer"
+                            style={{ display: "inline-flex", alignItems: "center", background: "#1a1a1a", color: "#F5C518", borderRadius: "8px", padding: "10px 18px", fontFamily: "var(--fonte-corpo)", fontSize: "15px", fontWeight: 600, textDecoration: "none" }}>
+                            Comprar ingressos
+                          </a>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+                <p style={{ fontSize: "13px", color: "#999", margin: "10px 0 0", lineHeight: 1.5 }}>
+                  {musical.cartazConferidoEm ? `Informações conferidas em ${musical.cartazConferidoEm.split("-").reverse().join("/")}. ` : ""}Datas e horários podem mudar: confirme na bilheteria.
+                </p>
+              </div>
+            )
+          })()}
 
           {/* ── FONTES ── */}
           {Array.isArray(musical.fontes) && musical.fontes.some(f => f && f.descricao) && (

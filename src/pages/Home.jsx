@@ -5,6 +5,7 @@ import { useNavigate, useSearchParams } from "react-router-dom"
 import { onAuthStateChanged } from "firebase/auth"
 import CardMusical from "../components/CardMusical"
 import { lerIndiceHome } from "../indiceHome"
+import { dataDeHojeSP, dataCurta, temporadaDoCarrossel, cartazParaIndice } from "../cartaz"
 
 const normalizar = (texto) => {
   const base = texto?.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim() ?? ""
@@ -33,6 +34,40 @@ function ordenarPorBayesiana(lista) {
   return [...lista].sort((a, b) => calcularNotaBayesiana(b, mediaGeral) - calcularNotaBayesiana(a, mediaGeral))
 }
 
+// Monta o carrossel EM CARTAZ: primeiro o que está em cartaz (pela data da
+// temporada ou, para quem ainda não tem datas, pela estrela manual), na ordem
+// bayesiana; depois as estreias próximas, da mais perto para a mais longe.
+function montarDestaques(lista) {
+  const hoje = dataDeHojeSP()
+  const comCartaz = lista.map(m => ({ ...m, cartazAtual: temporadaDoCarrossel(m.cartaz, hoje) }))
+  const emCartaz = comCartaz.filter(m =>
+    m.cartazAtual?.situacao === "em-cartaz" || (m.destaque === true && !m.cartazAtual)
+  )
+  const estreias = comCartaz
+    .filter(m => m.cartazAtual?.situacao === "estreia-proxima")
+    .sort((a, b) => (a.cartazAtual.temporada.inicio < b.cartazAtual.temporada.inicio ? -1 : 1))
+  return [...ordenarPorBayesiana(emCartaz), ...estreias]
+}
+
+// Linha embaixo da capa no carrossel: cidade, até quando ou data de estreia
+function LegendaCartaz({ info }) {
+  if (!info) return null
+  const { temporada: t, situacao, ultimas } = info
+  const estreia = situacao === "estreia-proxima"
+  const texto = estreia ? `Estreia ${dataCurta(t.inicio)}` : t.fim ? `Até ${dataCurta(t.fim)}` : "Em cartaz"
+  return (
+    <div style={{ width: "140px", marginTop: "6px" }}>
+      {ultimas && (
+        <span style={{ display: "inline-block", background: "#0a2c59", color: "#F5C518", fontSize: "13px", fontWeight: 700, borderRadius: "4px", padding: "2px 8px", marginBottom: "4px" }}>Últimas sessões</span>
+      )}
+      <p style={{ margin: 0, fontSize: "13px", color: "#555", lineHeight: 1.35 }}>
+        {t.cidade && <span style={{ color: "#1a1a1a", fontWeight: 600 }}>{t.cidade} · </span>}
+        <span style={estreia ? { color: "#b8960a", fontWeight: 700 } : undefined}>{texto}</span>
+      </p>
+    </div>
+  )
+}
+
 function CardSkeletonPequeno() {
   return (
     <div style={{ width: "140px", flexShrink: 0, scrollSnapAlign: "start" }}>
@@ -45,6 +80,7 @@ function CardSkeletonPequeno() {
 function Home() {
   const [musicais, setMusicais] = useState([])
   const [destaques, setDestaques] = useState([])
+  const [cidadeCartaz, setCidadeCartaz] = useState("")
   const [searchParams, setSearchParams] = useSearchParams()
   const [buscaInput, setBuscaInput] = useState(searchParams.get("q") || "")
   const [busca, setBusca] = useState(searchParams.get("q") || "")
@@ -169,7 +205,7 @@ function scrollDestaques(direcao) {
         if (indice) {
           const lista = indice.itens.map(m => ({ ...m, id: m.id, dataCriacao: m.dataCriacao || null }))
           setMusicais(lista)
-          setDestaques(ordenarPorBayesiana(lista.filter(m => m.destaque === true)))
+          setDestaques(montarDestaques(lista))
           setCarregando(false)
           return
         }
@@ -178,14 +214,22 @@ function scrollDestaques(direcao) {
       }
       const snapshot = await getDocs(collection(db, "musicais"))
       const lista = snapshot.docs.map(d => ({ id: d.id, ...d.data() }))
+        .map(m => ({ ...m, cartaz: cartazParaIndice(m.temporadasCartaz) }))
       setMusicais(lista)
-      setDestaques(lista.filter(m => m.destaque === true))
+      setDestaques(montarDestaques(lista))
       setCarregando(false)
     }
     buscarMusicais()
   }, [])
 
   useEffect(() => { atualizarBotoes(); atualizarBotoesDestaques() }, [musicais])
+
+  // Ao trocar a cidade do filtro, volta o carrossel para o começo
+  useEffect(() => {
+    const el = carrosselDestaquesRef.current
+    if (el) el.scrollTo({ left: 0 })
+    setTimeout(atualizarBotoesDestaques, 50)
+  }, [cidadeCartaz])
 
   // Fecha o dropdown se clicar fora — mas ignora cliques no botão "+ Listas"
   useEffect(() => {
@@ -336,6 +380,9 @@ function scrollDestaques(direcao) {
 
   const anos = [...new Set(musicais.map(m => m.ano).filter(Boolean))].sort((a, b) => b - a)
   const destaquesIds = new Set(destaques.map(m => m.id))
+  const cidadesCartaz = [...new Set(destaques.map(m => m.cartazAtual?.temporada?.cidade).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt"))
+  const filtroCidadeAtivo = cidadesCartaz.length >= 2 && cidadesCartaz.includes(cidadeCartaz)
+  const destaquesVisiveis = filtroCidadeAtivo ? destaques.filter(m => m.cartazAtual?.temporada?.cidade === cidadeCartaz) : destaques
   const recentesIds = [...musicais].filter(m => !destaquesIds.has(m.id)).sort((a, b) => (b.dataCriacao?.seconds || 0) - (a.dataCriacao?.seconds || 0))
   const buscaAtiva = busca.trim() !== "" || filtroAno !== ""
   const idsExcluidos = buscaAtiva ? new Set() : new Set([...destaquesIds])
@@ -410,10 +457,23 @@ function scrollDestaques(direcao) {
         <button onClick={() => scrollDestaques(1)} disabled={!podeDestNext} style={{ width: "32px", height: "32px", borderRadius: "50%", border: "1px solid #e8e8e4", background: podeDestNext ? "#1a1a1a" : "#f5f5f5", color: podeDestNext ? "#F5C518" : "#ccc", fontSize: "14px", fontWeight: "700", cursor: podeDestNext ? "pointer" : "default", display: "flex", alignItems: "center", justifyContent: "center", lineHeight: 1 }} aria-label="Próximo">›</button>
       </div>
     </div>
+    {!carregando && cidadesCartaz.length >= 2 && (
+      <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "14px" }}>
+        {["", ...cidadesCartaz].map(c => {
+          const ativo = c === "" ? !filtroCidadeAtivo : cidadeCartaz === c
+          return (
+            <button key={c || "todas"} onClick={() => setCidadeCartaz(c)}
+              style={{ padding: "8px 14px", border: "1px solid", borderColor: ativo ? "#1a1a1a" : "#e8e8e4", borderRadius: "8px", background: ativo ? "#1a1a1a" : "#fff", color: ativo ? "#F5C518" : "#1a1a1a", fontFamily: "var(--fonte-corpo)", fontSize: "14px", fontWeight: ativo ? "600" : "400", cursor: "pointer", whiteSpace: "nowrap" }}>
+              {c === "" ? "Todas as cidades" : c}
+            </button>
+          )
+        })}
+      </div>
+    )}
     <div ref={carrosselDestaquesRef} onScroll={atualizarBotoesDestaques} style={{ display: "flex", gap: "16px", overflowX: "auto", overflowY: "visible", paddingBottom: "8px", scrollbarWidth: "none", msOverflowStyle: "none", scrollSnapType: "x mandatory" }}>
       {carregando
         ? Array.from({ length: 4 }).map((_, i) => <CardSkeletonPequeno key={i} />)
-        : destaques.map(m => <div key={m.id} style={{ scrollSnapAlign: "start", flexShrink: 0 }}><CardMusical musical={m} tamanho="pequeno" mostrarSeloMC dropdownAberto={dropdownListasAberto === m.id} {...cardProps} /></div>)}
+        : destaquesVisiveis.map(m => <div key={m.id} style={{ scrollSnapAlign: "start", flexShrink: 0 }}><CardMusical musical={m} tamanho="pequeno" mostrarSeloMC dropdownAberto={dropdownListasAberto === m.id} {...cardProps} /><LegendaCartaz info={m.cartazAtual} /></div>)}
     </div>
   </div>
 )}

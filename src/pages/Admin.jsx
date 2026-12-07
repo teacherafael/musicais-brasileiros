@@ -8,6 +8,7 @@ import EnviarComunicado from "../components/EnviarComunicado"
 import PainelPendencias from "../components/PainelPendencias"
 import AdminProdutor from "../components/AdminProdutor"
 import { lerIndiceHome } from "../indiceHome"
+import { cartazParaIndice } from "../cartaz"
 import {
   ESSENCIAIS,
   ESSENCIAL_CAMPO,
@@ -55,6 +56,7 @@ function montarItemIndice(id, m) {
     destaque: m.destaque === true,
     recomendadoMC: m.recomendadoMC === true,
     ...(m.museu === true ? { museu: true } : {}),
+    ...(cartazParaIndice(m.temporadasCartaz).length > 0 ? { cartaz: cartazParaIndice(m.temporadasCartaz) } : {}),
     dataCriacao: m.dataCriacao?.seconds
       ? { seconds: m.dataCriacao.seconds }
       : (m.dataCriacao instanceof Date ? { seconds: Math.floor(m.dataCriacao.getTime() / 1000) } : null)
