@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef } from "react"
-import { setDoc, doc, getDoc, collection, onSnapshot, updateDoc, query, orderBy, limit } from "firebase/firestore"
+import { setDoc, doc, getDoc, collection, onSnapshot, updateDoc, query, orderBy, limit, where, getCountFromServer } from "firebase/firestore"
 import { signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged } from "firebase/auth"
 import { auth, provider, db } from "../firebase"
+import { ehAdmin } from "../admins"
 import { useNavigate, Link } from "react-router-dom"
 import emailjs from "@emailjs/browser"
 
@@ -60,6 +61,19 @@ function Header() {
   const [menuAberto, setMenuAberto] = useState(false)
   const [appBrowser, setAppBrowser] = useState(false)
   const [copiado, setCopiado] = useState(false)
+  const [pendentesVisoes, setPendentesVisoes] = useState(0)
+
+  // Só para admins: quantas visões da plateia esperam aprovação.
+  // Atualiza ao entrar e toda vez que o MENU abre ou fecha.
+  useEffect(() => {
+    if (!ehAdmin(usuario)) {
+      setPendentesVisoes(0)
+      return
+    }
+    getCountFromServer(query(collection(db, "visoes"), where("status", "==", "pendente")))
+      .then((snap) => setPendentesVisoes(snap.data().count))
+      .catch(() => {})
+  }, [usuario, menuAberto])
   const sinoRef = useRef(null)
   const menuRef = useRef(null)
   const navigate = useNavigate()
@@ -477,6 +491,9 @@ function Header() {
               >
                 <span className="header-user header-user-nome" style={{ color: "#F5C518", fontWeight: 700, display: "inline-block" }}>MENU</span>
                 <span aria-hidden="true" style={{ color: "#F5C518", fontWeight: 700, fontSize: "11px", marginLeft: "5px", lineHeight: 1 }}>▾</span>
+                {pendentesVisoes > 0 && (
+                  <span title="Visões esperando aprovação" style={{ width: "8px", height: "8px", borderRadius: "50%", background: "#e53e3e", marginLeft: "6px", display: "inline-block" }} />
+                )}
               </button>
 
               {menuAberto && (
@@ -516,6 +533,16 @@ function Header() {
                   <Link to="/sobre" onClick={() => setMenuAberto(false)} style={itemMenu}>
                     Sobre
                   </Link>
+                  {ehAdmin(usuario) && (
+                    <>
+                      <Link to="/admin" onClick={() => setMenuAberto(false)} style={{ ...itemMenu, borderTop: "1px solid #e8e8e4" }}>
+                        Admin
+                      </Link>
+                      <Link to="/admin-visoes" onClick={() => setMenuAberto(false)} style={itemMenu}>
+                        Visões da plateia{pendentesVisoes > 0 ? ` (${pendentesVisoes})` : ""}
+                      </Link>
+                    </>
+                  )}
                   <button
                     onClick={() => { setMenuAberto(false); sair() }}
                     style={{
