@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { lerIndiceHome } from "../indiceHome";
 import { teatros, encontrarTeatroPorNome } from "../data/teatros";
+import VisaoPlateia from "../components/VisaoPlateia";
 
 export default function Teatro() {
   const { id } = useParams();
@@ -104,12 +105,15 @@ export default function Teatro() {
           )}
           {teatro.aliases.length > 0 && (
             <div style={{ marginTop: 6, fontSize: 13, color: "#888" }}>
-              Também conhecido como:{" "}
+              Outros nomes deste teatro:{" "}
               {teatro.aliases.join(", ")}
             </div>
           )}
         </div>
       </div>
+
+      {/* Visão da plateia (fotos do público) */}
+      <VisaoPlateia key={teatro.id} teatro={teatro} musicais={musicais} />
 
       {/* Lista de musicais */}
       <h2

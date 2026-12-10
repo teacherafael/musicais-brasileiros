@@ -20,6 +20,8 @@ import FAQ from "./pages/FAQ"
 import Sobre from "./pages/Sobre"
 import Pessoa from "./pages/Pessoa"
 import Teatro from "./pages/Teatro"
+import Teatros from "./pages/Teatros"
+import AdminVisoes from "./pages/AdminVisoes"
 import Mensagens from "./pages/Mensagens"
 import Conversa from "./pages/Conversa"
 import { useState, useEffect } from "react"
@@ -107,6 +109,8 @@ function App() {
         <Route path="*" element={<NotFound />} />
         <Route path="/pessoa/:nome" element={<Pessoa />} />
         <Route path="/teatro/:id" element={<Teatro />} />
+        <Route path="/teatros" element={<Teatros />} />
+        <Route path="/admin-visoes" element={<AdminVisoes />} />
         <Route path="/mensagens" element={<Mensagens />} />
         <Route path="/produtor" element={<Produtor />} />
 <Route path="/produtor/musical/:id" element={<ProdutorMusical />} />

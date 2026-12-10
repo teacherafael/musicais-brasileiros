@@ -275,7 +275,7 @@ export const teatros = [
   },
   {
     id: "teatro-estudio",
-    nomeOficial: "Teatro Estúdio",
+    nomeOficial: "Teatro Estúdio", palcoVariavel: true,
     aliases: [],
     endereco: "R. Conselheiro Nébias, 891",
     bairro: "Campos Elísios",
@@ -379,7 +379,7 @@ export const teatros = [
   },
   {
     id: "033-rooftop",
-    nomeOficial: "033 Rooftop",
+    nomeOficial: "033 Rooftop", palcoVariavel: true,
     aliases: [],
     endereco: "Av. Pres. Juscelino Kubitschek, 2041",
     bairro: "Vila Nova Conceição",

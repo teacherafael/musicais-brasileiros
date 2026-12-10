@@ -296,6 +296,12 @@ function Header() {
               >
                 Museu
               </Link>
+              <Link
+                to="/teatros"
+                style={{ fontSize: "14px", color: "#aaa", textDecoration: "none" }}
+              >
+                Teatros
+              </Link>
             </>
           )}
 
@@ -503,6 +509,9 @@ function Header() {
                   </Link>
                   <Link to="/museu" onClick={() => setMenuAberto(false)} style={itemMenu}>
                     Museu
+                  </Link>
+                  <Link to="/teatros" onClick={() => setMenuAberto(false)} style={itemMenu}>
+                    Teatros
                   </Link>
                   <Link to="/sobre" onClick={() => setMenuAberto(false)} style={itemMenu}>
                     Sobre

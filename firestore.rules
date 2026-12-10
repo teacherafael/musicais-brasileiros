@@ -1,5 +1,5 @@
 rules_version = '2';
-// ─────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────
 // CÓPIA VERSIONADA — NÃO É PUBLICADA PELO GIT.
 //
 // A publicação continua sendo manual, pelo Console do
@@ -10,8 +10,8 @@ rules_version = '2';
 // aqui e commitar na mesma sessão — arquivo desatualizado
 // é pior que arquivo nenhum, porque dá falsa segurança.
 //
-// Última sincronização com o Console: 17/08/2026
-// ─────────────────────────────────────────────────────────
+// Última sincronização com o Console: 10/12/2026
+// ─────────────────────────────────────────────────────────────
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -29,6 +29,17 @@ service cloud.firestore {
       return request.auth != null
         && exists(/databases/$(database)/documents/usuarios/$(request.auth.uid))
         && get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.get('verificado', false) == true;
+    }
+    // Jogo "Eu Quero Ser Produtor": só o Rafael. NÃO usar ehAdmin() aqui,
+    // porque o outro admin também joga e não pode ver o roteiro.
+    function ehDonoDoJogo() {
+      return request.auth != null
+        && request.auth.uid == 'LFDNXIXywqQrLsDLobaGzOOmok03';
+    }
+    // Carteiras usam o id "{temporada}_{uid}"; o id da temporada nunca tem "_".
+    function carteiraEhMinha(carteiraId) {
+      return request.auth != null
+        && carteiraId.matches('^[^_]+_' + request.auth.uid + '$');
     }
 
     // ===== Musicais =====
@@ -125,12 +136,18 @@ service cloud.firestore {
               && request.time > resource.data.get('nomeAlteradoEm', timestamp.value(0))
                  + duration.value(24, 'h'));
       }
+      // O resumo do jogo ("produtor": selos e títulos) só pode ser gravado pelo servidor.
+      function naoMexeNoProdutor() {
+        return request.resource.data.get('produtor', null) == resource.data.get('produtor', null);
+      }
 
       allow create: if euMesmo(userId)
         && request.resource.data.get('verificado', false) == false
+        && !('produtor' in request.resource.data)
         && nomeValido();
       allow update: if euMesmo(userId)
         && request.resource.data.get('verificado', false) == resource.data.get('verificado', false)
+        && naoMexeNoProdutor()
         && nomeValido()
         && trocaDeNomeValida();
       allow delete: if euMesmo(userId);
@@ -171,9 +188,11 @@ service cloud.firestore {
       allow read, update, delete: if ehAdmin();
     }
 
-    // ===== Relatórios =====
+    // ===== Relatórios (relatos de erro e denúncias de comentário) =====
     match /relatorios/{id} {
-      allow create: if request.resource.data.texto is string
+      allow create: if logado()
+                    && request.resource.data.userId == request.auth.uid
+                    && request.resource.data.texto is string
                     && request.resource.data.texto.size() > 0
                     && request.resource.data.texto.size() < 5000;
       allow read, update, delete: if ehAdmin();
@@ -232,6 +251,64 @@ service cloud.firestore {
         "LFDNXIXywqQrLsDLobaGzOOmok03",
         "ddN3y50zE5X56aQPQzhL17hw8m83"
       ];
+    }
+
+    // ===== Jogo "Eu Quero Ser Produtor" =====
+    // O servidor (funções da Vercel com firebase-admin) passa por cima destas
+    // regras. Aqui só se controla o que o NAVEGADOR pode fazer.
+
+    // Cartaz público da temporada: todos leem, só o Rafael grava (publicação pelo /admin).
+    match /jogoPublico/{temporadaId} {
+      allow read: if true;
+      allow write: if ehDonoDoJogo();
+    }
+
+    // Roteiro secreto (ocupações futuras, fechamentos, manchetes): só o Rafael.
+    match /jogoSecreto/{temporadaId} {
+      allow read, write: if ehDonoDoJogo();
+    }        // ===== Visitas por musical (contador; só admins leem) =====
+    // Qualquer visitante, logado ou não, só pode somar exatamente +1.
+    match /visitas/{musicalId} {
+      allow read: if ehAdmin();
+      allow create: if musicalId.size() < 150
+        && request.resource.data.keys().hasOnly(['total'])
+        && request.resource.data.total == 1;
+      allow update: if request.resource.data.keys().hasOnly(['total'])
+        && request.resource.data.total == resource.data.total + 1;
+      allow delete: if ehAdmin();
+    }
+
+    // ===== Índices =====
+
+    // Carteiras: o dono lê a própria; ninguém grava pelo navegador.
+    match /jogoCarteiras/{carteiraId} {
+      allow read: if carteiraEhMinha(carteiraId) || ehDonoDoJogo();
+      allow write: if false;
+
+      match /operacoes/{operacaoId} {
+        allow read: if carteiraEhMinha(carteiraId) || ehDonoDoJogo();
+        allow write: if false;// Última sincronização com o Console: 29/11/2026
+      }
+    }
+
+    // Rankings: todos leem, só o servidor grava.
+    match /jogoRanking/{id} {
+      allow read: if true;
+      allow write: if false;
+    }
+    // ===== Visão da plateia =====
+    // Envio, aprovação e exclusão passam pela /api/visoes (firebase-admin).
+    // O navegador só lê.
+    match /visoes/{visaoId} {
+      allow read: if resource.data.status == 'aprovado'
+        || ehAdmin()
+        || (logado() && resource.data.userId == request.auth.uid);
+      allow write: if false;
+    }
+    // Ligas: quem está logado lê, só o servidor grava.
+    match /jogoLigas/{ligaId} {
+      allow read: if logado();
+      allow write: if false;
     }
   }
 }
