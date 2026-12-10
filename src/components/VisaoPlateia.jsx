@@ -247,17 +247,47 @@ export default function VisaoPlateia({ teatro, musicais }) {
   );
 }
 
+// Caixa de destaque para fileira e assento (estilo ingresso).
+function CaixaLugar({ rotulo, valor }) {
+  return (
+    <div
+      style={{
+        background: "#0a2c59",
+        borderRadius: 8,
+        padding: "6px 12px 7px",
+        minWidth: 58,
+        textAlign: "center",
+      }}
+    >
+      <div
+        style={{
+          fontSize: 12,
+          fontWeight: 700,
+          letterSpacing: "0.06em",
+          textTransform: "uppercase",
+          color: "#F5C518",
+        }}
+      >
+        {rotulo}
+      </div>
+      <div style={{ fontFamily: "var(--fonte-titulo)", fontSize: 26, lineHeight: 1.1, color: "#fff" }}>
+        {valor}
+      </div>
+    </div>
+  );
+}
+
 function CartaoVisao({
   visao, pendente, mostrarMusical, ehMinha, confirmando,
   onAbrirFoto, onPedirApagar, onConfirmarApagar, onCancelar,
 }) {
   const aval = infoAvaliacao(visao.avaliacao);
-  const lugar = textoLugar(visao);
+  const temNumeracao = !!(visao.fileira || visao.assento);
 
   return (
     <div
       style={{
-        flex: "0 0 240px",
+        flex: "0 0 250px",
         scrollSnapAlign: "start",
         background: "#fff",
         border: "1px solid #e8e8e4",
@@ -291,22 +321,39 @@ function CartaoVisao({
         )}
       </button>
 
-      <div style={{ padding: "12px 14px 14px", display: "flex", flexDirection: "column", gap: 6, flex: 1 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontWeight: 700, fontSize: 15, color: "#1a1a1a" }}>{textoSetor(visao)}</div>
-            {lugar && <div style={{ fontSize: 14, color: "#555" }}>{lugar}</div>}
-          </div>
+      <div style={{ padding: "12px 14px 14px", display: "flex", flexDirection: "column", gap: 8, flex: 1 }}>
+        {/* Fileira e assento em destaque, avaliação à direita */}
+        <div style={{ display: "flex", alignItems: "flex-start", gap: 8, flexWrap: "wrap" }}>
+          {temNumeracao ? (
+            <>
+              {visao.fileira && <CaixaLugar rotulo="Fileira" valor={visao.fileira} />}
+              {visao.assento && <CaixaLugar rotulo="Assento" valor={visao.assento} />}
+            </>
+          ) : (
+            <div
+              style={{
+                background: "#eceae3", color: "#333",
+                borderRadius: 8, padding: "8px 12px",
+                fontSize: 14, fontWeight: 700,
+              }}
+            >
+              Lugar sem numeração
+            </div>
+          )}
           <span
             style={{
+              marginLeft: "auto",
               background: aval.fundo, color: aval.cor,
-              fontSize: 13, fontWeight: 700, padding: "3px 10px", borderRadius: 99,
-              whiteSpace: "nowrap", flexShrink: 0,
+              fontSize: 13, fontWeight: 700, padding: "4px 10px", borderRadius: 99,
+              whiteSpace: "nowrap",
             }}
           >
             {aval.rotulo}
           </span>
         </div>
+
+        {/* Sala e setor */}
+        <div style={{ fontSize: 15, fontWeight: 700, color: "#1a1a1a" }}>{textoSetor(visao)}</div>
 
         {visao.comentario && (
           <p style={{ fontSize: 14, color: "#333", lineHeight: 1.45, margin: 0 }}>
@@ -381,9 +428,9 @@ function FotoAmpliada({ visao, onFechar }) {
         alt={`Visão de ${textoSetor(visao)}`}
         style={{ maxWidth: "100%", maxHeight: "78vh", objectFit: "contain", borderRadius: 6 }}
       />
-      <div style={{ color: "#fff", fontSize: 15, marginTop: 12, textAlign: "center", lineHeight: 1.5 }}>
-        <strong>{textoSetor(visao)}</strong>
-        {lugar && ` · ${lugar}`}
+      <div style={{ color: "#fff", marginTop: 12, textAlign: "center", lineHeight: 1.4 }}>
+        {lugar && <div style={{ fontSize: 22, fontWeight: 700, color: "#F5C518" }}>{lugar}</div>}
+        <div style={{ fontSize: 16, fontWeight: 700 }}>{textoSetor(visao)}</div>
         {visao.musicalTitulo && <div style={{ color: "#ccc", fontSize: 14 }}>{visao.musicalTitulo}</div>}
       </div>
     </div>
