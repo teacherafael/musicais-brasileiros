@@ -91,7 +91,7 @@ export const teatros = [
   },
   {
     id: "teatro-btg-pactual-hall",
-    nomeOficial: "BTG Pactual Hall",
+    nomeOficial: "BTG Pactual Hall", salas: ["Principal", "Menor"],
     aliases: ["Teatro Alfa", "Teatro Alfa Real"],
     endereco: "R. Bento Branco de Andrade Filho, 722",
     bairro: "Santo Amaro",
@@ -115,7 +115,7 @@ export const teatros = [
 },
   {
     id: "teatro-sergio-cardoso",
-    nomeOficial: "Teatro Sérgio Cardoso",
+    nomeOficial: "Teatro Sérgio Cardoso", salas: ["Sala Nydia Lícia (maior)", "Sala Paschoal Carlos Magno (Menor)"],
     aliases: [],
     endereco: "R. Rui Barbosa, 153",
     bairro: "Bela Vista",
@@ -131,7 +131,7 @@ export const teatros = [
   },
     {
     id: "teatro-ruth-escobar",
-    nomeOficial: "Teatro Ruth Escobar", salas: ["Sala Dina Sfat", "Sala Gil Vicente", "Sala Myriam Muniz"],
+    nomeOficial: "Teatro Ruth Escobar", salas: ["Sala Dina Sfat (em cima)", "Sala Gil Vicente (em baixo)", "Sala Myriam Muniz (menor)"],
     aliases: [],
     endereco: "Rua dos Ingleses, 209",
     bairro: "Bela Vista",
