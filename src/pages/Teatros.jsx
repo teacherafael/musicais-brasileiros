@@ -84,7 +84,7 @@ export default function Teatros() {
       }))
       // Cidades com mais teatros primeiro (São Paulo e Rio no topo)
       .sort((a, b) => b.lista.length - a.lista.length || a.cidade.localeCompare(b.cidade, "pt-BR"));
-  }, [busca]);
+  }, [busca, contagem]);
 
   return (
     <div style={{ maxWidth: 900, margin: "40px auto", padding: "0 20px" }}>
