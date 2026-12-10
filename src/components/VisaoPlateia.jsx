@@ -252,7 +252,7 @@ function CaixaLugar({ rotulo, valor }) {
   return (
     <div
       style={{
-        background: "#0a2c59",
+        background: "#F5C518",
         borderRadius: 8,
         padding: "6px 12px 7px",
         minWidth: 58,
@@ -265,12 +265,12 @@ function CaixaLugar({ rotulo, valor }) {
           fontWeight: 700,
           letterSpacing: "0.06em",
           textTransform: "uppercase",
-          color: "#F5C518",
+          color: "#0a2c59",
         }}
       >
         {rotulo}
       </div>
-      <div style={{ fontFamily: "var(--fonte-titulo)", fontSize: 26, lineHeight: 1.1, color: "#fff" }}>
+      <div style={{ fontFamily: "var(--fonte-titulo)", fontSize: 26, lineHeight: 1.1, color: "#1a1a1a" }}>
         {valor}
       </div>
     </div>
