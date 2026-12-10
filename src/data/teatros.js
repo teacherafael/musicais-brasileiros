@@ -131,7 +131,7 @@ export const teatros = [
   },
     {
     id: "teatro-ruth-escobar",
-    nomeOficial: "Teatro Ruth Escobar",
+    nomeOficial: "Teatro Ruth Escobar", salas: ["Sala Dina Sfat", "Sala Gil Vicente", "Sala Myriam Muniz"],
     aliases: [],
     endereco: "Rua dos Ingleses, 209",
     bairro: "Bela Vista",

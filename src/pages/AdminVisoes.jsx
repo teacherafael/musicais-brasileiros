@@ -8,7 +8,7 @@ import { Link } from "react-router-dom";
 import { collection, getDocs, query, where } from "firebase/firestore";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth, db } from "../firebase";
-import { infoAvaliacao, mesAno, milis, moderarVisao, textoLugar } from "../visoesApi";
+import { infoAvaliacao, mesAno, milis, moderarVisao, textoLugar, textoSetor } from "../visoesApi";
 
 const botao = (fundo, cor = "#fff") => ({
   background: fundo,
@@ -151,7 +151,7 @@ export default function AdminVisoes() {
                 <div style={{ color: "#555" }}>{v.musicalTitulo}</div>
               </div>
               <div>
-                <strong>{v.setor}</strong>
+                <strong>{textoSetor(v)}</strong>
                 {lugar && ` · ${lugar}`}
               </div>
               <div>

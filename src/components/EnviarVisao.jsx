@@ -1,6 +1,6 @@
 // src/components/EnviarVisao.jsx
 // Formulário (janela) para enviar a visão de um lugar do teatro.
-// Obrigatórios: musical, setor, fileira e assento (a não ser que o lugar não
+// Obrigatórios: musical, sala (só nos teatros com "salas" no teatros.js), setor, fileira e assento (a não ser que o lugar não
 // tenha numeração), foto, avaliação e a confirmação das regras da foto.
 
 import { useEffect, useMemo, useState } from "react";
@@ -35,6 +35,7 @@ function maiorAno(m) {
 
 export default function EnviarVisao({ teatro, musicais, visoesExistentes, onFechar, onEnviado }) {
   const [musicalId, setMusicalId] = useState("");
+  const [sala, setSala] = useState("");
   const [setor, setSetor] = useState("");
   const [fileira, setFileira] = useState("");
   const [assento, setAssento] = useState("");
@@ -59,6 +60,8 @@ export default function EnviarVisao({ teatro, musicais, visoesExistentes, onFech
     };
   }, [onFechar, enviando]);
 
+  const salas = Array.isArray(teatro.salas) ? teatro.salas : [];
+
   // Musicais deste teatro, os mais recentes primeiro.
   const opcoesMusicais = useMemo(
     () => [...(musicais || [])].sort(
@@ -68,18 +71,18 @@ export default function EnviarVisao({ teatro, musicais, visoesExistentes, onFech
   );
 
   // Sugestões de setor a partir das visões já aprovadas neste teatro
-  // (no palco variável, só as do musical escolhido).
+  // (no palco variável, só as do musical escolhido; com salas, só as da sala escolhida).
   const setoresSugeridos = useMemo(() => {
-    const base = teatro.palcoVariavel
-      ? (visoesExistentes || []).filter((v) => v.musicalId === musicalId)
-      : (visoesExistentes || []);
+    let base = visoesExistentes || [];
+    if (teatro.palcoVariavel) base = base.filter((v) => v.musicalId === musicalId);
+    if (salas.length) base = base.filter((v) => v.sala === sala);
     const vistos = new Map();
     base.forEach((v) => {
       const s = (v.setor || "").trim();
       if (s && !vistos.has(s.toLowerCase())) vistos.set(s.toLowerCase(), s);
     });
     return [...vistos.values()].sort((a, b) => a.localeCompare(b, "pt-BR"));
-  }, [visoesExistentes, musicalId, teatro.palcoVariavel]);
+  }, [visoesExistentes, musicalId, teatro.palcoVariavel, salas.length, sala]);
 
   async function escolherFoto(e) {
     const arquivo = e.target.files && e.target.files[0];
@@ -97,6 +100,7 @@ export default function EnviarVisao({ teatro, musicais, visoesExistentes, onFech
 
   const faltando = [];
   if (!musicalId) faltando.push("musical");
+  if (salas.length && !sala) faltando.push("sala");
   if (!setor.trim()) faltando.push("setor");
   if (!semNumeracao && (!fileira.trim() || !assento.trim())) faltando.push("fileira e assento");
   if (!foto) faltando.push("foto");
@@ -113,6 +117,7 @@ export default function EnviarVisao({ teatro, musicais, visoesExistentes, onFech
         teatroId: teatro.id,
         teatroNome: teatro.nomeOficial,
         musicalId,
+        sala: salas.length ? sala : "",
         setor: setor.trim(),
         fileira: semNumeracao ? "" : fileira.trim(),
         assento: semNumeracao ? "" : assento.trim(),
@@ -187,6 +192,17 @@ export default function EnviarVisao({ teatro, musicais, visoesExistentes, onFech
                 ))}
               </select>
             </div>
+
+            {/* Sala (só nos teatros com mais de uma) */}
+            {salas.length > 0 && (
+              <div style={bloco}>
+                <label htmlFor="visao-sala" style={rotulo}>Em qual sala?</label>
+                <select id="visao-sala" value={sala} onChange={(e) => setSala(e.target.value)} style={campo}>
+                  <option value="">Escolha a sala</option>
+                  {salas.map((s) => <option key={s} value={s}>{s}</option>)}
+                </select>
+              </div>
+            )}
 
             {/* Lugar */}
             <div style={bloco}>

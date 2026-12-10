@@ -32,6 +32,11 @@ export function milis(ts) {
   return ts && typeof ts.toMillis === "function" ? ts.toMillis() : 0;
 }
 
+// Texto "Sala 2 · Plateia" (a sala só aparece nos teatros com mais de uma)
+export function textoSetor(visao) {
+  return [visao.sala, visao.setor].filter(Boolean).join(" · ");
+}
+
 // Texto "Fileira F · Assento 12" (vazio se o lugar não tem numeração)
 export function textoLugar(visao) {
   return [

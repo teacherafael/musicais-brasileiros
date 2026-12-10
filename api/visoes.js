@@ -92,6 +92,7 @@ async function enviar(usuario, corpo, res) {
   const teatroId = texto(corpo.teatroId, 120);
   const teatroNome = texto(corpo.teatroNome, 150);
   const musicalId = texto(corpo.musicalId, 200);
+  const sala = texto(corpo.sala, 60); // só nos teatros com mais de uma sala
   const setor = texto(corpo.setor, 40);
   const fileira = texto(corpo.fileira, 10);
   const assento = texto(corpo.assento, 10);
@@ -174,6 +175,7 @@ async function enviar(usuario, corpo, res) {
       teatroNome,
       musicalId,
       musicalTitulo,
+      sala,
       setor,
       fileira,
       assento,

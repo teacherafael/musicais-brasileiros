@@ -2,6 +2,7 @@
 // Faixa "Visão da plateia" na página do teatro: fotos aprovadas da visão de cada
 // lugar, enviadas pelo público. Teatro fixo: agrupa por setor.
 // Teatro com palcoVariavel (teatros.js): agrupa por musical.
+// Teatro com "salas" (teatros.js): o grupo mostra a sala junto com o setor.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -9,7 +10,7 @@ import { collection, getDocs, query, where } from "firebase/firestore";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth, db } from "../firebase";
 import EnviarVisao from "./EnviarVisao";
-import { apagarVisao, infoAvaliacao, mesAno, milis, textoLugar } from "../visoesApi";
+import { apagarVisao, infoAvaliacao, mesAno, milis, textoLugar, textoSetor } from "../visoesApi";
 
 const maisRecentesPrimeiro = (a, b) => milis(b.criadoEm) - milis(a.criadoEm);
 
@@ -101,7 +102,7 @@ export default function VisaoPlateia({ teatro, musicais }) {
   const grupos = useMemo(() => {
     const mapa = new Map();
     aprovadas.forEach((v) => {
-      const titulo = teatro.palcoVariavel ? (v.musicalTitulo || "Outros") : (v.setor || "Outros");
+      const titulo = teatro.palcoVariavel ? (v.musicalTitulo || "Outros") : (textoSetor(v) || "Outros");
       const chave = titulo.trim().toLowerCase();
       if (!mapa.has(chave)) mapa.set(chave, { titulo, itens: [] });
       mapa.get(chave).itens.push(v);
@@ -273,7 +274,7 @@ function CartaoVisao({
       >
         <img
           src={visao.fotoPequena}
-          alt={`Visão do setor ${visao.setor}`}
+          alt={`Visão de ${textoSetor(visao)}`}
           loading="lazy"
           style={{ width: "100%", aspectRatio: "4/3", objectFit: "cover", display: "block" }}
         />
@@ -293,7 +294,7 @@ function CartaoVisao({
       <div style={{ padding: "12px 14px 14px", display: "flex", flexDirection: "column", gap: 6, flex: 1 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontWeight: 700, fontSize: 15, color: "#1a1a1a" }}>{visao.setor}</div>
+            <div style={{ fontWeight: 700, fontSize: 15, color: "#1a1a1a" }}>{textoSetor(visao)}</div>
             {lugar && <div style={{ fontSize: 14, color: "#555" }}>{lugar}</div>}
           </div>
           <span
@@ -377,11 +378,11 @@ function FotoAmpliada({ visao, onFechar }) {
       </button>
       <img
         src={visao.fotoGrande}
-        alt={`Visão do setor ${visao.setor}`}
+        alt={`Visão de ${textoSetor(visao)}`}
         style={{ maxWidth: "100%", maxHeight: "78vh", objectFit: "contain", borderRadius: 6 }}
       />
       <div style={{ color: "#fff", fontSize: 15, marginTop: 12, textAlign: "center", lineHeight: 1.5 }}>
-        <strong>{visao.setor}</strong>
+        <strong>{textoSetor(visao)}</strong>
         {lugar && ` · ${lugar}`}
         {visao.musicalTitulo && <div style={{ color: "#ccc", fontSize: 14 }}>{visao.musicalTitulo}</div>}
       </div>
