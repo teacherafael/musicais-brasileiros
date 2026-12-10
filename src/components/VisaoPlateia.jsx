@@ -3,6 +3,8 @@
 // lugar, enviadas pelo público. Teatro fixo: agrupa por setor.
 // Teatro com palcoVariavel (teatros.js): agrupa por musical.
 // Teatro com "salas" (teatros.js): o grupo mostra a sala junto com o setor.
+// "Procurar pelo meu lugar": filtra as visões já carregadas (nenhuma leitura extra)
+// e mostra primeiro a mesma fileira, depois as vizinhas, por proximidade do assento.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -37,6 +39,48 @@ const botaoTexto = {
   fontFamily: "var(--fonte-corpo)",
 };
 
+// Até quantas fileiras de distância contam como "vizinhas" na busca.
+const MAX_FILEIRAS_VIZINHAS = 2;
+
+const campoBusca = {
+  padding: "10px 12px",
+  fontSize: 16, // 16 evita o zoom automático do iPhone
+  border: "1px solid #d6d6d0",
+  borderRadius: 8,
+  boxSizing: "border-box",
+  fontFamily: "var(--fonte-corpo)",
+  background: "#fff",
+  color: "#1a1a1a",
+};
+
+// Transforma a fileira em algo comparável: número (1, 2, 3...) ou letra (A=1, B=2... Z=26, AA=27).
+// Fileiras com outro formato (ex.: "F1", "Camarote") só batem quando são iguais.
+function lerFileira(f) {
+  const s = (f || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toUpperCase();
+  if (/^\d+$/.test(s)) return { tipo: "numero", valor: parseInt(s, 10), texto: s };
+  if (/^[A-Z]{1,3}$/.test(s)) {
+    let valor = 0;
+    for (const letra of s) valor = valor * 26 + (letra.charCodeAt(0) - 64);
+    return { tipo: "letra", valor, texto: s };
+  }
+  return { tipo: "outro", valor: null, texto: s };
+}
+
+function distanciaFileira(a, b) {
+  if (!a.texto || !b.texto) return Infinity;
+  if (a.texto === b.texto) return 0;
+  if (a.tipo !== "outro" && a.tipo === b.tipo) return Math.abs(a.valor - b.valor);
+  return Infinity;
+}
+
+function distanciaAssento(assentoDaVisao, assentoBuscado) {
+  const a = (assentoDaVisao || "").trim();
+  const b = (assentoBuscado || "").trim();
+  if (!b) return 0;
+  if (/^\d+$/.test(a) && /^\d+$/.test(b)) return Math.abs(parseInt(a, 10) - parseInt(b, 10));
+  return a.toUpperCase() === b.toUpperCase() ? 0 : 999;
+}
+
 const faixa = {
   display: "flex",
   gap: 14,
@@ -54,6 +98,11 @@ export default function VisaoPlateia({ teatro, musicais }) {
   const [fotoAberta, setFotoAberta] = useState(null);
   const [confirmandoId, setConfirmandoId] = useState(null);
   const [mensagem, setMensagem] = useState(null); // { tipo: "ok" | "erro", texto }
+  const [buscaFileira, setBuscaFileira] = useState("");
+  const [buscaAssento, setBuscaAssento] = useState("");
+  const [buscaSala, setBuscaSala] = useState("");
+
+  const salas = Array.isArray(teatro.salas) ? teatro.salas : [];
 
   useEffect(() => onAuthStateChanged(auth, setUsuario), []);
 
@@ -115,6 +164,34 @@ export default function VisaoPlateia({ teatro, musicais }) {
     }
     return lista;
   }, [aprovadas, teatro.palcoVariavel]);
+
+  // Busca "Procurar pelo meu lugar"
+  const fileiraBuscada = buscaFileira.trim().toUpperCase();
+  const resultadoBusca = useMemo(() => {
+    if (!fileiraBuscada) return null;
+    const alvo = lerFileira(fileiraBuscada);
+    const itens = aprovadas
+      .filter((v) => !buscaSala || v.sala === buscaSala)
+      .map((v) => ({
+        visao: v,
+        df: distanciaFileira(lerFileira(v.fileira), alvo),
+        da: distanciaAssento(v.assento, buscaAssento),
+      }))
+      .filter((x) => x.df <= MAX_FILEIRAS_VIZINHAS)
+      .sort((a, b) => a.df - b.df || a.da - b.da || maisRecentesPrimeiro(a.visao, b.visao));
+    return {
+      mesma: itens.filter((x) => x.df === 0).map((x) => x.visao),
+      vizinhas: itens.filter((x) => x.df > 0).map((x) => x.visao),
+    };
+  }, [aprovadas, fileiraBuscada, buscaAssento, buscaSala]);
+
+  const temFileiras = aprovadas.some((v) => v.fileira);
+
+  function limparBusca() {
+    setBuscaFileira("");
+    setBuscaAssento("");
+    setBuscaSala("");
+  }
 
   async function confirmarApagar(id) {
     try {
@@ -208,8 +285,95 @@ export default function VisaoPlateia({ teatro, musicais }) {
         </div>
       )}
 
+      {!carregando && temFileiras && (
+        <div
+          style={{
+            background: "#fff",
+            border: "1px solid #e8e8e4",
+            borderRadius: 10,
+            padding: "14px 16px",
+            marginBottom: 20,
+          }}
+        >
+          <div style={{ fontWeight: 700, fontSize: 16, color: "#1a1a1a", marginBottom: 4 }}>
+            Procurar pelo meu lugar
+          </div>
+          <p style={{ fontSize: 14, color: "#666", margin: "0 0 10px" }}>
+            Digite a fileira do seu ingresso para ver as visões mais próximas.
+          </p>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+            {salas.length > 0 && (
+              <select
+                value={buscaSala}
+                onChange={(e) => setBuscaSala(e.target.value)}
+                aria-label="Sala"
+                style={{ ...campoBusca, flex: "1 1 180px" }}
+              >
+                <option value="">Todas as salas</option>
+                {salas.map((s) => <option key={s} value={s}>{s}</option>)}
+              </select>
+            )}
+            <input
+              value={buscaFileira}
+              onChange={(e) => setBuscaFileira(e.target.value)}
+              maxLength={10}
+              placeholder="Fileira"
+              aria-label="Fileira"
+              style={{ ...campoBusca, flex: "1 1 90px", minWidth: 0 }}
+            />
+            <input
+              value={buscaAssento}
+              onChange={(e) => setBuscaAssento(e.target.value)}
+              maxLength={10}
+              placeholder="Assento (opcional)"
+              aria-label="Assento"
+              style={{ ...campoBusca, flex: "1 1 140px", minWidth: 0 }}
+            />
+            {(buscaFileira || buscaAssento || buscaSala) && (
+              <button
+                onClick={limparBusca}
+                style={{ ...botaoTexto, color: "#0a2c59", fontSize: 14, fontWeight: 700, padding: "8px 4px" }}
+              >
+                Ver todas
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {carregando ? (
         <p style={{ color: "#aaa" }}>Carregando...</p>
+      ) : resultadoBusca ? (
+        resultadoBusca.mesma.length === 0 && resultadoBusca.vizinhas.length === 0 ? (
+          <p style={{ color: "#888", fontSize: 15, margin: 0 }}>
+            Ainda não tem visão perto da fileira {fileiraBuscada}. Quando alguém enviar, ela aparece aqui.
+          </p>
+        ) : (
+          <>
+            {resultadoBusca.mesma.length > 0 && (
+              <div style={{ marginBottom: 20 }}>
+                <h3 style={{ fontSize: 16, color: "#1a1a1a", margin: "0 0 10px", fontWeight: 700 }}>
+                  Fileira {fileiraBuscada}{" "}
+                  <span style={{ color: "#999", fontWeight: 400 }}>({resultadoBusca.mesma.length})</span>
+                </h3>
+                <div style={faixa}>
+                  {resultadoBusca.mesma.map((v) => cartao(v, { mostrarMusical: true }))}
+                </div>
+              </div>
+            )}
+            {resultadoBusca.vizinhas.length > 0 && (
+              <div style={{ marginBottom: 20 }}>
+                <h3 style={{ fontSize: 16, color: "#1a1a1a", margin: "0 0 10px", fontWeight: 700 }}>
+                  Fileiras vizinhas{" "}
+                  <span style={{ color: "#999", fontWeight: 400 }}>({resultadoBusca.vizinhas.length})</span>
+                </h3>
+                <div style={faixa}>
+                  {resultadoBusca.vizinhas.map((v) => cartao(v, { mostrarMusical: true }))}
+                </div>
+              </div>
+            )}
+          </>
+        )
       ) : vazio ? (
         <p style={{ color: "#888", fontSize: 15, margin: 0 }}>
           Ainda ninguém mostrou a visão deste teatro. Seja o primeiro.
