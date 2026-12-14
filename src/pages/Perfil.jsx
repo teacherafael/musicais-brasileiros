@@ -1465,6 +1465,18 @@ async function toggleVerificado() {
           </div>
         )}
 
+      {/* SEU MCDb 2026 (só no próprio perfil) */}
+      {isProprioPerfil && (
+        <button onClick={() => navigate("/seu-mcdb")}
+          style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "16px", width: "100%", margin: "32px 0 0", padding: "20px 24px", border: "none", borderRadius: "20px", background: "#0a2c59", color: "#fff", fontFamily: "var(--fonte-corpo)", cursor: "pointer", textAlign: "left", boxSizing: "border-box" }}>
+          <span style={{ display: "flex", flexDirection: "column", gap: "6px", minWidth: 0 }}>
+            <span style={{ fontFamily: "var(--fonte-titulo)", fontSize: "28px", fontWeight: 600, lineHeight: 1.1, color: DOURADO }}>Seu MCDb 2026</span>
+            <span style={{ fontSize: "17px", lineHeight: 1.4, color: "#d6deeb" }}>Veja quantos musicais você viu este ano e monte o seu Top 5 para os Stories</span>
+          </span>
+          <span aria-hidden="true" style={{ flex: "none", width: "48px", height: "48px", borderRadius: "50%", background: DOURADO, color: "#1a1a1a", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "24px", fontWeight: 700 }}>→</span>
+        </button>
+      )}
+
       {/* TOP 5 */}
       <div id="top5" style={{ margin: "40px 0", background: "#1a1a1a", borderRadius: "20px", padding: "clamp(18px, 3vw, 26px)" }}>
         <div style={{ display: "flex", alignItems: "baseline", gap: "16px", marginBottom: "20px" }}>
