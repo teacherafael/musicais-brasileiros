@@ -13,7 +13,7 @@ import { encontrarTeatroPorNome, teatros as TEATROS_CADASTRADOS } from "../data/
 import { dataDeHojeSP, dataCurta, limparTemporadas, situacaoTemporada, ehUltimasSessoes, temporadasVisiveis } from "../cartaz";
 import { ehAdmin } from "../admins";
 import ModalContribuir, { registrarAvaliacao } from "../components/ModalContribuir";
-import { ESSENCIAIS, ESSENCIAL_CAMPO, COMPLEMENTARES, TIPOS_OBRA, montarEquipeDeStrings, extrairIdYoutube, rotuloAlbum, premiosDeDocumento, lerMusicas, NOMES_ATOS } from "../musicalSchema";
+import { ESSENCIAIS, ESSENCIAL_CAMPO, COMPLEMENTARES, TIPOS_OBRA, montarEquipeDeStrings, extrairIdYoutube, rotuloAlbum, premiosDeDocumento, lerMusicas, NOMES_ATOS, rotuloMusica } from "../musicalSchema";
 import Ingresso, { BotaoIngressos, hojeSP, numerarSessoes, teatrosDoMusical, formatarDataIngresso } from "../components/Ingresso";
 
 function nomesClicaveis(texto) {
@@ -73,7 +73,8 @@ function equipeParaEditor(musical) {
   const essenciais = ESSENCIAIS.map(funcao => {
     const noArray = ec.find(e => e.funcao === funcao && e.nomes && e.nomes.length > 0)
     const nomesTexto = noArray ? noArray.nomes.join(", ") : (musical[ESSENCIAL_CAMPO[funcao]] || "")
-    return { funcao, nomesTexto, essencial: true }
+    const cancoes = funcao === "Música Original" && musical.cancoesExistentes === true
+    return { funcao, nomesTexto, essencial: true, ...(cancoes ? { cancoes: true } : {}) }
   })
   const complementares = COMPLEMENTARES.map(funcao => {
     const noArray = ec.find(e => e.funcao === funcao && e.nomes && e.nomes.length > 0)
@@ -510,6 +511,7 @@ async function fazerUploadCapa(arquivo) {
       versionista: planos.versionista,
       textoOriginal: planos.textoOriginal,
       musicaOriginal: planos.musicaOriginal,
+      cancoesExistentes: equipeEdicao.some(r => r.essencial && r.funcao === "Música Original" && r.cancoes === true),
       producao: planos.producao,
       equipeCriativa,
       teatro: teatrosLimpos[0]?.teatros[0] || "",
@@ -946,6 +948,17 @@ if (!musical) return (
               }
               return (
                 <div key={i}>
+                  {mostrarDivisor && (() => {
+                    const iMusica = equipeEdicao.findIndex(r => r.essencial && r.funcao === "Música Original")
+                    if (iMusica < 0) return null
+                    return (
+                      <label style={{ display: "flex", alignItems: "center", gap: "8px", margin: "2px 0 0 158px", fontSize: "14px", color: "#444", cursor: "pointer" }}>
+                        <input type="checkbox" checked={equipeEdicao[iMusica].cancoes === true}
+                          onChange={e => { const nova = [...equipeEdicao]; nova[iMusica] = { ...nova[iMusica], cancoes: e.target.checked }; setEquipeEdicao(nova) }} />
+                        Música Original: são canções que já existiam (aparece como "Canções")
+                      </label>
+                    )
+                  })()}
                   {mostrarDivisor && <div style={{ borderTop: "1px solid #eee", margin: "14px 0 12px" }} />}
                   <div style={{ display: "flex", gap: "8px", marginBottom: "8px", alignItems: "center" }}>
                     <span style={{ width: "150px", fontSize: "14px", fontWeight: item.essencial ? "600" : "400", color: item.essencial ? "#1a1a1a" : "#444", flexShrink: 0 }}>{item.funcao}</span>
@@ -1275,7 +1288,7 @@ if (!musical) return (
               )}
               {musical.musicaOriginal && (
                 <p style={{ fontSize: "15px", color: "#444", marginBottom: "6px" }}>
-                  <strong style={{ color: "#1a1a1a" }}>Música original:</strong>{" "}{nomesClicaveis(musical.musicaOriginal)}
+                  <strong style={{ color: "#1a1a1a" }}>{rotuloMusica(musical)}:</strong>{" "}{nomesClicaveis(musical.musicaOriginal)}
                 </p>
               )}
               {musical.versionista && (

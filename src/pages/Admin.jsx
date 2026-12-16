@@ -23,6 +23,7 @@ import {
   montarPayload,
   TIPOS_OBRA,
   extrairIdYoutube,
+  rotuloMusica,
   lerMusicas,
 } from "../musicalSchema"
 
@@ -1049,7 +1050,18 @@ async function fazerUploadCapaNovo(arquivo) {
           }
           return (
             <div key={i}>
-              {mostrarDivisor && <div style={{ borderTop: "1px solid #eee", margin: "14px 0 12px" }} />}
+              {mostrarDivisor && (() => {
+                    const iMusica = equipe.findIndex(r => r.essencial && r.funcao === "Música Original")
+                    if (iMusica < 0) return null
+                    return (
+                      <label style={{ display: "flex", alignItems: "center", gap: "8px", margin: "2px 0 0 158px", fontSize: "14px", color: "#444", cursor: "pointer" }}>
+                        <input type="checkbox" checked={equipe[iMusica].cancoes === true}
+                          onChange={e => { const nova = [...equipe]; nova[iMusica] = { ...nova[iMusica], cancoes: e.target.checked }; setEquipe(nova) }} />
+                        Música Original: são canções que já existiam (aparece como "Canções")
+                      </label>
+                    )
+                  })()}
+                  {mostrarDivisor && <div style={{ borderTop: "1px solid #eee", margin: "14px 0 12px" }} />}
               <div style={{ display: "flex", gap: "8px", marginBottom: "8px", alignItems: "center" }}>
                 <span style={{ width: "150px", fontSize: "14px", fontWeight: item.essencial ? "600" : "400", color: item.essencial ? "#1a1a1a" : "#444", flexShrink: 0 }}>{item.funcao}</span>
                 <input type="text" placeholder="Nomes (separados por vírgula)" value={item.nomesTexto} onChange={e => mudarNomesEm(equipe, setEquipe, i, e.target.value)} style={inputEquipeStyle} />
@@ -1379,7 +1391,7 @@ async function fazerUploadCapaNovo(arquivo) {
                   {s.elencoAdicional && <p style={{ fontSize: "14px", color: "#444", marginBottom: "4px" }}><strong>Elenco adicional:</strong> {s.elencoAdicional}</p>}
                   {s.versionista && <p style={{ fontSize: "14px", color: "#444", marginBottom: "4px" }}><strong>Versionista:</strong> {s.versionista}</p>}
                   {s.textoOriginal && <p style={{ fontSize: "14px", color: "#444", marginBottom: "4px" }}><strong>Texto original:</strong> {s.textoOriginal}</p>}
-                  {s.musicaOriginal && <p style={{ fontSize: "14px", color: "#444", marginBottom: "4px" }}><strong>Música original:</strong> {s.musicaOriginal}</p>}
+                  {s.musicaOriginal && <p style={{ fontSize: "14px", color: "#444", marginBottom: "4px" }}><strong>{rotuloMusica(s)}:</strong> {s.musicaOriginal}</p>}
                   {s.ano && <p style={{ fontSize: "14px", color: "#444", marginBottom: "4px" }}><strong>Ano:</strong> {s.ano}</p>}
                   {s.teatro && <p style={{ fontSize: "14px", color: "#444", marginBottom: "4px" }}><strong>Teatro:</strong> {s.teatro}</p>}
                   {Array.isArray(s.equipeCriativa) && s.equipeCriativa.length > 0 && (

@@ -20,6 +20,12 @@ export const ESSENCIAIS = ["Direção", "Direção Musical", "Versionista", "Tex
 // Documentos antigos não têm este campo — a leitura sempre usa `|| "Musical"`.
 export const TIPOS_OBRA = ["Musical", "Peça Musicada"]
 
+// Rótulo do campo musicaOriginal: "Canções" quando as músicas já existiam
+// antes do musical (jukebox); senão, "Música original".
+export function rotuloMusica(m) {
+  return m?.cancoesExistentes === true ? "Canções" : "Música original"
+}
+
 export const ESSENCIAL_CAMPO = {
   "Direção": "direcao",
   "Direção Musical": "direcaoMusical",
@@ -131,6 +137,7 @@ export function equipeDeDocumento(doc) {
   if (doc.versionista) base.find(r => r.funcao === "Versionista").nomesTexto = doc.versionista
   if (doc.textoOriginal) base.find(r => r.funcao === "Texto Original").nomesTexto = doc.textoOriginal
   if (doc.musicaOriginal) base.find(r => r.funcao === "Música Original").nomesTexto = doc.musicaOriginal
+  if (doc.cancoesExistentes === true) base.find(r => r.funcao === "Música Original").cancoes = true
   if (doc.producao) base.find(r => r.funcao === "Produtora").nomesTexto = doc.producao
 
   // Complementares — formato NOVO (array estruturado)
@@ -262,7 +269,8 @@ export function montarPayload(form, equipe, musicos, teatros, capa, fontes, prem
     direcaoMusical: planos.direcaoMusical,
     versionista: planos.versionista,
     textoOriginal: planos.textoOriginal,
-    musicaOriginal: planos.musicaOriginal,
+    musicaOriginal: planos.musicaOriginal,    musicaOriginal: planos.musicaOriginal,
+    cancoesExistentes: equipe.some(r => r.essencial && r.funcao === "Música Original" && r.cancoes === true),
     producao: planos.producao,
     equipeCriativa,
     elenco: form.elenco || "",
