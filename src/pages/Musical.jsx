@@ -107,6 +107,197 @@ function creditoDaFoto(foto) {
   return typeof foto === "string" ? "" : (foto?.credito || "")
 }
 
+// ── Zoom do lightbox da galeria ──
+// Clique (ou toque) amplia no ponto clicado; outro clique volta ao normal.
+// Rodinha do mouse e pinça com dois dedos ajustam o zoom; arrastar move a imagem ampliada.
+const ZOOM_MAX = 5
+const ZOOM_CLIQUE = 2.5
+
+function FotoZoom({ src, srcAlta, alt, credito }) {
+  const imgRef = useRef(null)
+  const vistaRef = useRef({ s: 1, x: 0, y: 0 })
+  const ponteiros = useRef(new Map())
+  const gesto = useRef(null)
+  const [vista, setVista] = useState({ s: 1, x: 0, y: 0 })
+  const [animar, setAnimar] = useState(false)
+  const [arrastando, setArrastando] = useState(false)
+  const [srcAtual, setSrcAtual] = useState(src)
+  const [telaDeToque] = useState(() => typeof window !== "undefined" && !!window.matchMedia?.("(pointer: coarse)").matches)
+  const ampliado = vista.s > 1.01
+
+  // Trava a rolagem da página enquanto o lightbox está aberto
+  useEffect(() => {
+    const anterior = document.body.style.overflow
+    document.body.style.overflow = "hidden"
+    return () => { document.body.style.overflow = anterior }
+  }, [])
+
+  // Ao ampliar pela primeira vez, troca para a versão em alta (quando existir) depois de baixada
+  useEffect(() => {
+    if (!ampliado || !srcAlta || srcAlta === srcAtual) return
+    const pre = new Image()
+    pre.onload = () => setSrcAtual(srcAlta)
+    pre.src = srcAlta
+  }, [ampliado, srcAlta, srcAtual])
+
+  // Medidas da imagem sem o zoom (offset* ignora transform). O lightbox é fixo no canto da tela.
+  function medidas() {
+    const el = imgRef.current
+    return {
+      w: el.offsetWidth, h: el.offsetHeight,
+      cx: el.offsetLeft + el.offsetWidth / 2,
+      cy: el.offsetTop + el.offsetHeight / 2,
+    }
+  }
+
+  // Não deixa a imagem ampliada fugir da tela
+  function limitar(t, s, tamanho, centro, janela) {
+    const meio = (s * tamanho) / 2
+    let a = janela - centro - meio
+    let b = meio - centro
+    if (a > b) [a, b] = [b, a]
+    return Math.min(b, Math.max(a, t))
+  }
+
+  function aplicar(s, x, y, comAnimacao) {
+    const m = medidas()
+    if (s <= 1) { s = 1; x = 0; y = 0 }
+    else {
+      x = limitar(x, s, m.w, m.cx, window.innerWidth)
+      y = limitar(y, s, m.h, m.cy, window.innerHeight)
+    }
+    vistaRef.current = { s, x, y }
+    setVista(vistaRef.current)
+    setAnimar(comAnimacao)
+  }
+
+  // Muda o zoom levando o ponto da imagem que estava em "de" para "para" (iguais = ponto fixo)
+  function zoomEntrePontos(novaEscala, deX, deY, paraX, paraY, comAnimacao) {
+    const ns = Math.min(ZOOM_MAX, Math.max(1, novaEscala))
+    const m = medidas()
+    const { s, x, y } = vistaRef.current
+    const qx = (deX - m.cx - x) / s
+    const qy = (deY - m.cy - y) / s
+    aplicar(ns, paraX - m.cx - ns * qx, paraY - m.cy - ns * qy, comAnimacao)
+  }
+
+  function zoomNoPonto(novaEscala, px, py, comAnimacao) {
+    zoomEntrePontos(novaEscala, px, py, px, py, comAnimacao)
+  }
+
+  // Rodinha do mouse: precisa de listener nativo para poder cancelar a rolagem
+  useEffect(() => {
+    const el = imgRef.current
+    if (!el) return
+    function aoRolar(e) {
+      e.preventDefault()
+      zoomNoPonto(vistaRef.current.s * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY, false)
+    }
+    el.addEventListener("wheel", aoRolar, { passive: false })
+    return () => el.removeEventListener("wheel", aoRolar)
+  }, [])
+
+  function aoApertar(e) {
+    if (e.pointerType === "mouse" && e.button !== 0) return
+    e.currentTarget.setPointerCapture(e.pointerId)
+    ponteiros.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    const total = ponteiros.current.size
+    if (total === 1) {
+      gesto.current = { tipo: "arrastar", inicioX: e.clientX, inicioY: e.clientY, x0: vistaRef.current.x, y0: vistaRef.current.y, moveu: false }
+    } else {
+      gesto.current = { tipo: "pinca", moveu: true }
+      setArrastando(true)
+    }
+  }
+
+  function aoMover(e) {
+    if (!ponteiros.current.has(e.pointerId)) return
+    const antes = [...ponteiros.current.values()]
+    ponteiros.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    const depois = [...ponteiros.current.values()]
+    const g = gesto.current
+    if (!g) return
+
+    if (depois.length >= 2) {
+      const [a0, b0] = antes
+      const [a1, b1] = depois
+      const d0 = Math.hypot(a0.x - b0.x, a0.y - b0.y) || 1
+      const d1 = Math.hypot(a1.x - b1.x, a1.y - b1.y)
+      zoomEntrePontos(
+        vistaRef.current.s * (d1 / d0),
+        (a0.x + b0.x) / 2, (a0.y + b0.y) / 2,
+        (a1.x + b1.x) / 2, (a1.y + b1.y) / 2,
+        false
+      )
+      return
+    }
+
+    if (g.tipo === "arrastar") {
+      const dx = e.clientX - g.inicioX
+      const dy = e.clientY - g.inicioY
+      if (!g.moveu && Math.hypot(dx, dy) > 5) { g.moveu = true; setArrastando(true) }
+      if (g.moveu && vistaRef.current.s > 1) aplicar(vistaRef.current.s, g.x0 + dx, g.y0 + dy, false)
+    }
+  }
+
+  function aoSoltar(e) {
+    if (!ponteiros.current.has(e.pointerId)) return
+    ponteiros.current.delete(e.pointerId)
+    const g = gesto.current
+    const restantes = [...ponteiros.current.values()]
+
+    // Saiu da pinça para um dedo só: continua arrastando, sem contar como toque
+    if (restantes.length === 1) {
+      const p = restantes[0]
+      gesto.current = { tipo: "arrastar", inicioX: p.x, inicioY: p.y, x0: vistaRef.current.x, y0: vistaRef.current.y, moveu: true }
+      return
+    }
+    if (restantes.length > 1) return
+
+    gesto.current = null
+    setArrastando(false)
+    if (g && g.tipo === "arrastar" && !g.moveu && e.type === "pointerup") {
+      if (vistaRef.current.s > 1.01) aplicar(1, 0, 0, true)
+      else zoomNoPonto(ZOOM_CLIQUE, e.clientX, e.clientY, true)
+    } else if (vistaRef.current.s < 1.05) {
+      aplicar(1, 0, 0, true)
+    }
+  }
+
+  return (
+    <>
+      <img
+        ref={imgRef}
+        src={srcAtual}
+        alt={alt}
+        draggable={false}
+        onDragStart={e => e.preventDefault()}
+        onPointerDown={aoApertar}
+        onPointerMove={aoMover}
+        onPointerUp={aoSoltar}
+        onPointerCancel={aoSoltar}
+        style={{
+          maxWidth: "100%", maxHeight: "80vh", borderRadius: "8px", boxShadow: "0 8px 32px rgba(0,0,0,0.5)",
+          transform: `translate(${vista.x}px, ${vista.y}px) scale(${vista.s})`,
+          transformOrigin: "center center",
+          transition: animar ? "transform 0.25s ease" : "none",
+          cursor: ampliado ? (arrastando ? "grabbing" : "grab") : "zoom-in",
+          touchAction: "none", userSelect: "none", WebkitUserSelect: "none",
+          position: "relative", zIndex: 1,
+        }}
+      />
+      {credito && (
+        <p style={{ color: "#ccc", fontSize: "13px", marginTop: "10px", textAlign: "center" }}>{credito}</p>
+      )}
+      {!ampliado && (
+        <p style={{ color: "#888", fontSize: "13px", marginTop: credito ? "2px" : "10px", textAlign: "center" }}>
+          {telaDeToque ? "Toque para ampliar ou use dois dedos" : "Clique para ampliar ou use a rodinha do mouse"}
+        </p>
+      )}
+    </>
+  )
+}
+
 function Estrelas({ votoAtual, onVotar }) {
   const [hover, setHover] = useState(0)
 
@@ -1695,34 +1886,31 @@ if (!musical) return (
           {fotoAberta !== null && (
             <div
               onClick={() => setFotoAberta(null)}
-              style={{ position: "fixed", top: 0, left: 0, width: "100%", height: "100%", background: "rgba(0,0,0,0.9)", zIndex: 1000, display: "flex", alignItems: "center", justifyContent: "center", padding: "24px", boxSizing: "border-box" }}
+              style={{ position: "fixed", top: 0, left: 0, width: "100%", height: "100%", background: "rgba(0,0,0,0.9)", zIndex: 1000, display: "flex", alignItems: "center", justifyContent: "center", padding: "24px", boxSizing: "border-box", overflow: "hidden" }}
             >
               <button
                 onClick={() => setFotoAberta(null)}
-                style={{ position: "absolute", top: "20px", right: "24px", background: "none", border: "none", color: "#fff", fontSize: "28px", cursor: "pointer", lineHeight: 1 }}
+                style={{ position: "absolute", top: "20px", right: "24px", background: "none", border: "none", color: "#fff", fontSize: "28px", cursor: "pointer", lineHeight: 1, zIndex: 3, textShadow: "0 1px 4px rgba(0,0,0,0.8)" }}
               >✕</button>
               {musical.galeria.length > 1 && (
                 <button
                   onClick={e => { e.stopPropagation(); setFotoAberta(p => (p - 1 + musical.galeria.length) % musical.galeria.length) }}
-                  style={{ position: "absolute", left: "16px", background: "none", border: "none", color: "#fff", fontSize: "36px", cursor: "pointer", padding: "8px" }}
+                  style={{ position: "absolute", left: "16px", background: "none", border: "none", color: "#fff", fontSize: "36px", cursor: "pointer", padding: "8px", zIndex: 3, textShadow: "0 1px 4px rgba(0,0,0,0.8)" }}
                 >‹</button>
               )}
               <div onClick={e => e.stopPropagation()} style={{ display: "flex", flexDirection: "column", alignItems: "center", maxWidth: "100%", maxHeight: "100%" }}>
-                <img
+                <FotoZoom
+                  key={fotoAberta}
                   src={cloudinaryThumb(urlDaFoto(musical.galeria[fotoAberta]), 1000)}
+                  srcAlta={cloudinaryThumb(urlDaFoto(musical.galeria[fotoAberta]), 2400)}
                   alt={`${musical.titulo} — foto ${fotoAberta + 1}`}
-                  style={{ maxWidth: "100%", maxHeight: "80vh", borderRadius: "8px", boxShadow: "0 8px 32px rgba(0,0,0,0.5)" }}
+                  credito={creditoDaFoto(musical.galeria[fotoAberta])}
                 />
-                {creditoDaFoto(musical.galeria[fotoAberta]) && (
-                  <p style={{ color: "#ccc", fontSize: "13px", marginTop: "10px", textAlign: "center" }}>
-                    {creditoDaFoto(musical.galeria[fotoAberta])}
-                  </p>
-                )}
               </div>
               {musical.galeria.length > 1 && (
                 <button
                   onClick={e => { e.stopPropagation(); setFotoAberta(p => (p + 1) % musical.galeria.length) }}
-                  style={{ position: "absolute", right: "16px", background: "none", border: "none", color: "#fff", fontSize: "36px", cursor: "pointer", padding: "8px" }}
+                  style={{ position: "absolute", right: "16px", background: "none", border: "none", color: "#fff", fontSize: "36px", cursor: "pointer", padding: "8px", zIndex: 3, textShadow: "0 1px 4px rgba(0,0,0,0.8)" }}
                 >›</button>
               )}
             </div>
