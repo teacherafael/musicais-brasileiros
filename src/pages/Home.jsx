@@ -323,7 +323,7 @@ function scrollDestaques(direcao) {
     e.preventDefault(); e.stopPropagation()
     const nomeLimpo = nome.trim()
     if (!nomeLimpo) return
-    const listaRef = await addDoc(collection(db, "usuarios", usuario.uid, "listas"), { nome: nomeLimpo, criadaEm: serverTimestamp() })
+    const listaRef = await addDoc(collection(db, "usuarios", usuario.uid, "listas"), { nome: nomeLimpo, criadaEm: serverTimestamp(), publica: true })
     const listaId = listaRef.id
     await setDoc(doc(db, "usuarios", usuario.uid, "listas", listaId, "itens", musical.id), {
       musicalId: musical.id, titulo: musical.titulo, capa: musical.capa || null, direcao: musical.direcao || "", adicionadoEm: serverTimestamp()

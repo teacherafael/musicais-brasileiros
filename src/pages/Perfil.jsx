@@ -151,6 +151,7 @@ const [reacoesPublicas, setReacoesPublicas] = useState(true)
   const [sessoesExpandidas, setSessoesExpandidas] = useState({})
   const [tabAtiva, setTabAtiva] = useState("avaliacoes")
   const [authResolvido, setAuthResolvido] = useState(false)
+  const [sessoesCarregadasDe, setSessoesCarregadasDe] = useState(null) // userId cujas sessões já chegaram
   const abaInicialDefinidaRef = useRef(null)
 
   // Filtro da aba "Já vi / Não vi"
@@ -197,15 +198,14 @@ const [reacoesPublicas, setReacoesPublicas] = useState(true)
   useEffect(() => {
     async function buscarDados() {
       try {
-        const [indice, queroVerSnap, jaViSnap, top3Snap, seguindoSnap, seguidoresSnap, usuarioDoc, sessoesSnap] = await Promise.all([
+        const [indice, queroVerSnap, jaViSnap, top3Snap, seguindoSnap, seguidoresSnap, usuarioDoc] = await Promise.all([
           lerIndiceHome(),
           getDocs(collection(db, "usuarios", userId, "queroVer")),
           getDocs(collection(db, "usuarios", userId, "jaVi")),
           getDocs(collection(db, "usuarios", userId, "top3")),
           getDocs(collection(db, "usuarios", userId, "seguindo")),
           getDocs(collection(db, "usuarios", userId, "seguidores")),
-          getDoc(doc(db, "usuarios", userId)),
-          getDocs(collection(db, "usuarios", userId, "sessoesAssistidas"))
+          getDoc(doc(db, "usuarios", userId))
         ])
 
         const musicaisMap = {}
@@ -248,21 +248,6 @@ setReacoesPublicas(data.reacoesPublicas ?? true)
           setBio(data.bio || "")
         }
 
-        const sessoesPorId = {}
-        sessoesSnap.docs.forEach(d => {
-          const s = { id: d.id, ...d.data() }
-          if (!sessoesPorId[s.musicalId]) sessoesPorId[s.musicalId] = []
-          sessoesPorId[s.musicalId].push(s)
-        })
-        Object.keys(sessoesPorId).forEach(mid => {
-          sessoesPorId[mid].sort((a, b) => {
-            const da = a.data + (a.horario || "")
-            const db2 = b.data + (b.horario || "")
-            return da > db2 ? -1 : 1
-          })
-        })
-        setSessoesPorMusical(sessoesPorId)
-
         // Reações do usuário (gostei / não gostei)
         try {
           const reacoesSnap = await getDocs(collection(db, "usuarios", userId, "reacoes"))
@@ -279,16 +264,6 @@ setReacoesPublicas(data.reacoesPublicas ?? true)
           console.error("Erro ao carregar reações:", e)
         }
 
-        // Listas personalizadas DO DONO DO PERFIL (aba "Listas")
-        const listasSnap = await getDocs(collection(db, "usuarios", userId, "listas"))
-        const listasDados = await Promise.all(
-          listasSnap.docs.map(async listaDoc => {
-            const itensSnap = await getDocs(collection(db, "usuarios", userId, "listas", listaDoc.id, "itens"))
-            const itens = itensSnap.docs.map(d => ({ id: d.id, ...d.data() }))
-            return { id: listaDoc.id, nome: listaDoc.data().nome, itens }
-          })
-        )
-        setListas(listasDados)
       } catch (e) {
         // Nunca deixa a página presa em "Carregando..." se alguma leitura falhar.
         console.error("Erro ao carregar perfil:", e)
@@ -300,18 +275,74 @@ setReacoesPublicas(data.reacoesPublicas ?? true)
     buscarDados()
   }, [userId])
 
+  // ── Sessões e listas: têm itens privados ──
+  // O dono lê tudo; os outros só podem PEDIR as públicas. As regras do Firestore
+  // recusam a consulta inteira se ela puder trazer algo privado, por isso o filtro
+  // vai na consulta e a busca espera o login resolver.
+  useEffect(() => {
+    if (!authResolvido) return
+    let cancelado = false
+    const souDono = usuarioLogado?.uid === userId
+    setSessoesPorMusical({})
+    setListas([])
+
+    async function buscarSessoes() {
+      try {
+        const col = collection(db, "usuarios", userId, "sessoesAssistidas")
+        const snap = await getDocs(souDono ? col : query(col, where("publico", "==", true)))
+        if (cancelado) return
+        const porMusical = {}
+        snap.docs.forEach(d => {
+          const s = { id: d.id, ...d.data() }
+          if (!porMusical[s.musicalId]) porMusical[s.musicalId] = []
+          porMusical[s.musicalId].push(s)
+        })
+        Object.values(porMusical).forEach(lista => lista.sort((a, b) =>
+          (a.data + (a.horario || "")) > (b.data + (b.horario || "")) ? -1 : 1))
+        setSessoesPorMusical(porMusical)
+      } catch (e) {
+        console.error("Erro ao carregar sessões:", e)
+      } finally {
+        if (!cancelado) setSessoesCarregadasDe(userId)
+      }
+    }
+
+    async function buscarListas() {
+      try {
+        const col = collection(db, "usuarios", userId, "listas")
+        const snap = await getDocs(souDono ? col : query(col, where("publica", "==", true)))
+        const dados = await Promise.all(snap.docs.map(async listaDoc => {
+          const itensSnap = await getDocs(collection(db, "usuarios", userId, "listas", listaDoc.id, "itens"))
+          return {
+            id: listaDoc.id,
+            nome: listaDoc.data().nome,
+            publica: listaDoc.data().publica,
+            itens: itensSnap.docs.map(d => ({ id: d.id, ...d.data() })),
+          }
+        }))
+        if (!cancelado) setListas(dados)
+      } catch (e) {
+        console.error("Erro ao carregar listas:", e)
+      }
+    }
+
+    buscarSessoes()
+    buscarListas()
+    return () => { cancelado = true }
+  }, [authResolvido, usuarioLogado, userId])
+
   // ── Aba inicial ──
   // No perfil de outra pessoa a aba "Avaliações" só mostraria o aviso de privacidade.
   // Abre em "Ingressos" quando há sessões públicas; senão, em "Já vi / Não vi".
   // Roda uma vez por perfil visitado, depois que os dados e o login carregaram.
   useEffect(() => {
-    if (carregando || !authResolvido) return
+    if (carregando || !authResolvido || sessoesCarregadasDe !== userId) return
     if (abaInicialDefinidaRef.current === userId) return
     abaInicialDefinidaRef.current = userId
     if (usuarioLogado && usuarioLogado.uid === userId) { setTabAtiva("avaliacoes"); return }
     const temSessoesPublicas = Object.values(sessoesPorMusical).some(lista => lista.some(s => s.publico))
     setTabAtiva(temSessoesPublicas ? "sessoes" : "vistos")
-  }, [carregando, authResolvido, usuarioLogado, userId, sessoesPorMusical])
+  }, [carregando, authResolvido, usuarioLogado, userId, sessoesPorMusical, sessoesCarregadasDe])
 
   // ── Carrega o "já vi", "quero ver" e as listas de QUEM ESTÁ LOGADO ──
   // É o que alimenta a barra de cartaz, independente de qual perfil você está vendo.
