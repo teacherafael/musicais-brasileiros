@@ -813,7 +813,7 @@ async function toggleVerificado() {
   // ===== Autodeleção de conta (dono do perfil) =====
   async function deletarPropriaConta() {
     if (!usuarioLogado || usuarioLogado.uid !== userId) return
-    if (!window.confirm("Tem certeza que quer deletar sua conta? Suas avaliações, impressões, listas e mensagens serão apagados permanentemente.")) return
+    if (!window.confirm("Tem certeza que quer deletar sua conta? Suas avaliações, impressões, fotos da plateia, listas e mensagens serão apagados permanentemente.")) return
     if (!window.confirm("Última confirmação: essa ação não pode ser desfeita. Deletar mesmo assim?")) return
 
     setProcessandoConta(true)
@@ -827,13 +827,32 @@ async function toggleVerificado() {
     }
 
     try {
-      // 0. Apaga as impressões. Vem primeiro e sem try/catch próprio: se falhar,
+      // Fotos da visão da plateia: só o servidor pode apagar (documento + arquivos no R2).
+      // Vem antes de tudo: se falhar, a exclusão para sem ter apagado nada.
+      // No localhost a /api não existe, então a exclusão só funciona no site publicado.
+      const token = await usuarioLogado.getIdToken()
+      const respVisoes = await fetch("/api/visoes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ acao: "apagarTodasMinhas" }),
+      })
+      const dadosVisoes = await respVisoes.json().catch(() => null)
+      if (!respVisoes.ok || !dadosVisoes?.ok) throw new Error("falha ao apagar as visões da plateia")
+
+      // 0. Apaga as impressões. Também sem try/catch próprio: se falhar,
       // a exclusão para aqui em vez de deixar textos da pessoa no banco.
       const impSnap = await getDocs(query(collection(db, "impressoes"), where("userId", "==", userId)))
       for (const d of impSnap.docs) await deleteDoc(d.ref)
 
       // 1. Apaga votos e corrige totalVotos/somaEstrelas/distribuicao de cada musical
-      for (const v of votos) {
+      // Confere todos os musicais, não só os marcados como "Já vi": quem desmarca
+      // "Já vi" continua com a nota gravada, e ela também precisa ser apagada.
+      const idsParaConferir = [...new Set([...Object.keys(musicais), ...jaVi.map(i => i.id)])]
+      const votosSnaps = await Promise.all(idsParaConferir.map(mid => getDoc(doc(db, "musicais", mid, "votos", userId))))
+      const todosOsVotos = votosSnaps
+        .map((snap, i) => snap.exists() ? { musicalId: idsParaConferir[i], estrelas: snap.data().estrelas } : null)
+        .filter(Boolean)
+      for (const v of todosOsVotos) {
         try {
           await deleteDoc(doc(db, "musicais", v.musicalId, "votos", userId))
           const mRef = doc(db, "musicais", v.musicalId)
@@ -844,7 +863,7 @@ async function toggleVerificado() {
             const somaEstrelas = Math.max(0, (Number(m.somaEstrelas) || 0) - Number(v.estrelas))
             const dadosUpdate = { totalVotos, somaEstrelas }
             if (m.distribuicao) {
-              const faixa = String(Math.floor(Number(v.estrelas)))
+              const faixa = String(Number(v.estrelas))
               const distribuicao = { ...m.distribuicao }
               if (distribuicao[faixa]) distribuicao[faixa] = Math.max(0, Number(distribuicao[faixa]) - 1)
               dadosUpdate.distribuicao = distribuicao
@@ -929,6 +948,7 @@ async function toggleVerificado() {
 
       navigate("/")
     } catch (e) {
+      console.error("Erro ao deletar conta:", e)
       mostrarToast("Algo deu errado ao deletar a conta. Tente novamente ou entre em contato pelo formulário da Home.")
       setProcessandoConta(false)
     }
@@ -1367,7 +1387,7 @@ async function toggleVerificado() {
           <div style={{ marginTop: "32px", paddingTop: "20px", borderTop: "1px solid #eee" }}>
             <p style={{ fontSize: "16px", fontWeight: 700, color: "#cc0000", margin: "0 0 6px" }}>Excluir minha conta</p>
             <p style={{ fontSize: "14px", color: "#666", margin: "0 0 14px", lineHeight: 1.5 }}>
-              Deletar sua conta apaga permanentemente suas avaliações, impressões, listas ("já vi", "quero ver", top 5), conexões de seguir e mensagens. Essa ação não pode ser desfeita.
+              Deletar sua conta apaga permanentemente suas avaliações, impressões, fotos da visão da plateia, listas ("já vi", "quero ver", top 5), conexões de seguir e mensagens. Essa ação não pode ser desfeita.
             </p>
             <button onClick={deletarPropriaConta} disabled={processandoConta}
               style={{ background: "transparent", color: "#cc0000", border: "1px solid #cc0000", borderRadius: "8px", padding: "10px 20px", fontFamily: "var(--fonte-corpo)", fontSize: "15px", fontWeight: 600, cursor: processandoConta ? "not-allowed" : "pointer", opacity: processandoConta ? 0.6 : 1 }}>
