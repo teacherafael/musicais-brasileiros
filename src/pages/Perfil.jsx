@@ -248,22 +248,6 @@ setReacoesPublicas(data.reacoesPublicas ?? true)
           setBio(data.bio || "")
         }
 
-        // Reações do usuário (gostei / não gostei)
-        try {
-          const reacoesSnap = await getDocs(collection(db, "usuarios", userId, "reacoes"))
-          const gostei = []
-          const naoGostei = []
-          reacoesSnap.docs.forEach(d => {
-            const dados = d.data()
-            const item = { musicalId: d.id, titulo: dados.titulo || d.id, capa: dados.capa || "" }
-            if (dados.reacao === "gostei") gostei.push(item)
-            else if (dados.reacao === "nao_gostei") naoGostei.push(item)
-          })
-          setReacoesUsuario({ gostei, naoGostei })
-        } catch (e) {
-          console.error("Erro ao carregar reações:", e)
-        }
-
       } catch (e) {
         // Nunca deixa a página presa em "Carregando..." se alguma leitura falhar.
         console.error("Erro ao carregar perfil:", e)
@@ -330,6 +314,33 @@ setReacoesPublicas(data.reacoesPublicas ?? true)
     buscarListas()
     return () => { cancelado = true }
   }, [authResolvido, usuarioLogado, userId])
+
+  // ── Recomendações ──
+  // O dono lê tudo. O visitante só lê os "gostei", e só se o dono não ocultou
+  // (as regras do Firestore recusam a consulta nos outros casos).
+  useEffect(() => {
+    if (!authResolvido || carregando) return
+    let cancelado = false
+    const souDono = usuarioLogado?.uid === userId
+    setReacoesUsuario({ gostei: [], naoGostei: [] })
+    if (!souDono && !reacoesPublicas) return
+    const col = collection(db, "usuarios", userId, "reacoes")
+    getDocs(souDono ? col : query(col, where("reacao", "==", "gostei")))
+      .then(snap => {
+        if (cancelado) return
+        const gostei = []
+        const naoGostei = []
+        snap.docs.forEach(d => {
+          const dados = d.data()
+          const item = { musicalId: d.id, titulo: dados.titulo || d.id, capa: dados.capa || "" }
+          if (dados.reacao === "gostei") gostei.push(item)
+          else if (dados.reacao === "nao_gostei") naoGostei.push(item)
+        })
+        setReacoesUsuario({ gostei, naoGostei })
+      })
+      .catch(e => console.error("Erro ao carregar recomendações:", e))
+    return () => { cancelado = true }
+  }, [authResolvido, carregando, usuarioLogado, userId, reacoesPublicas])
 
   // ── Aba inicial ──
   // No perfil de outra pessoa a aba "Avaliações" só mostraria o aviso de privacidade.
