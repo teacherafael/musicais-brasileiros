@@ -9,6 +9,7 @@ import { lerIndiceHome } from "../indiceHome"
 import CropperFoto from "../components/CropperFoto"
 import html2canvas from "html2canvas"
 import logoCard from "../assets/mcdb-logo-card.png"
+import AbaImpressoes from "../components/AbaImpressoes"
 import Ingresso, { hojeSP, numerarSessoes, teatrosDoMusical } from "../components/Ingresso"
 
 function SeloVerificado({ tamanho = 20 }) {
@@ -116,7 +117,7 @@ function Perfil() {
   const navigate = useNavigate()
   const [usuarioLogado, setUsuarioLogado] = useState(null)
   const [votos, setVotos] = useState([])
-  const [comentarios, setComentarios] = useState([])
+  const [impressoes, setImpressoes] = useState([])
   const [queroVer, setQueroVer] = useState([])
   const [jaVi, setJaVi] = useState([])
   const [musicais, setMusicais] = useState({})
@@ -222,7 +223,6 @@ const [reacoesPublicas, setReacoesPublicas] = useState(true)
           .sort((a, b) => a.ordem - b.ordem)
 
         setTop3(top3Lista)
-        setComentarios([])
         setQueroVer(queroVerSnap.docs.map(d => ({ id: d.id, ...d.data() })))
         setJaVi(jaViSnap.docs.map(d => ({ id: d.id, ...d.data() })))
         setSeguindo(seguindoSnap.docs.map(d => ({ id: d.id, ...d.data() })))
@@ -381,6 +381,29 @@ setReacoesPublicas(data.reacoesPublicas ?? true)
     }
     carregarMeusVotos()
   }, [usuarioLogado, userId, jaVi])
+
+  // Impressões: o dono lê todas as suas; o visitante, só as públicas; o admin,
+  // as públicas incluindo as ocultadas. Os filtros precisam bater com as regras
+  // do Firestore, senão a consulta inteira é recusada.
+  useEffect(() => {
+    if (!authResolvido) return
+    let cancelado = false
+    setImpressoes([])
+    const filtros = [where("userId", "==", userId)]
+    if (usuarioLogado?.uid !== userId) {
+      filtros.push(where("publico", "==", true))
+      if (!ehAdmin(usuarioLogado)) filtros.push(where("oculta", "==", false))
+    }
+    getDocs(query(collection(db, "impressoes"), ...filtros))
+      .then(snap => {
+        if (cancelado) return
+        setImpressoes(snap.docs
+          .map(d => ({ id: d.id, ...d.data() }))
+          .sort((a, b) => (b.criadoEm?.toMillis?.() || 0) - (a.criadoEm?.toMillis?.() || 0)))
+      })
+      .catch(e => console.error("Erro ao carregar impressões:", e))
+    return () => { cancelado = true }
+  }, [authResolvido, usuarioLogado, userId])
 
   // Fecha o dropdown de listas do cartaz ao clicar fora
   useEffect(() => {
@@ -731,7 +754,7 @@ async function toggleVerificado() {
   // ===== Banimento (admin, perfil de outra pessoa) =====
   async function toggleBanir() {
     const novo = !banido
-    if (novo && !window.confirm(`Banir ${nomeUsuario || "este usuário"}? Isso apaga todos os comentários dele e bloqueia novas ações (votar, comentar, seguir, listas).`)) return
+    if (novo && !window.confirm(`Banir ${nomeUsuario || "este usuário"}? Isso oculta as impressões públicas dele e bloqueia novas ações (votar, escrever impressões, seguir, listas).`)) return
     if (!novo && !window.confirm(`Desbanir ${nomeUsuario || "este usuário"}?`)) return
 
     setProcessandoConta(true)
@@ -740,11 +763,10 @@ async function toggleVerificado() {
       setBanido(novo)
 
       if (novo) {
-        for (const c of comentarios) {
-          try { await deleteDoc(doc(db, "comentarios", c.id)) } catch (e) {}
-          try { await deleteDoc(doc(db, "musicais", c.musicalId, "comentarios", c.id)) } catch (e) {}
-        }
-        setComentarios([])
+        // Busca de novo em vez de usar a lista da tela, que pode estar desatualizada
+        const impSnap = await getDocs(query(collection(db, "impressoes"), where("userId", "==", userId), where("publico", "==", true)))
+        for (const d of impSnap.docs) await updateDoc(d.ref, { oculta: true })
+        setImpressoes(prev => prev.map(i => ({ ...i, oculta: true })))
 
         try {
           const ativSnap = await getDocs(query(collection(db, "atividades"), where("userId", "==", userId)))
@@ -760,7 +782,7 @@ async function toggleVerificado() {
   // ===== Autodeleção de conta (dono do perfil) =====
   async function deletarPropriaConta() {
     if (!usuarioLogado || usuarioLogado.uid !== userId) return
-    if (!window.confirm("Tem certeza que quer deletar sua conta? Suas avaliações, listas, comentários e mensagens serão apagados permanentemente.")) return
+    if (!window.confirm("Tem certeza que quer deletar sua conta? Suas avaliações, impressões, listas e mensagens serão apagados permanentemente.")) return
     if (!window.confirm("Última confirmação: essa ação não pode ser desfeita. Deletar mesmo assim?")) return
 
     setProcessandoConta(true)
@@ -774,6 +796,11 @@ async function toggleVerificado() {
     }
 
     try {
+      // 0. Apaga as impressões. Vem primeiro e sem try/catch próprio: se falhar,
+      // a exclusão para aqui em vez de deixar textos da pessoa no banco.
+      const impSnap = await getDocs(query(collection(db, "impressoes"), where("userId", "==", userId)))
+      for (const d of impSnap.docs) await deleteDoc(d.ref)
+
       // 1. Apaga votos e corrige totalVotos/somaEstrelas/distribuicao de cada musical
       for (const v of votos) {
         try {
@@ -796,14 +823,7 @@ async function toggleVerificado() {
         } catch (e) {}
       }
 
-      // 2. Anonimiza comentários (mantém texto, data e reações)
-      for (const c of comentarios) {
-        const dadosAnon = { nome: "Usuário removido", userId: null, foto: "" }
-        try { await updateDoc(doc(db, "comentarios", c.id), dadosAnon) } catch (e) {}
-        try { await updateDoc(doc(db, "musicais", c.musicalId, "comentarios", c.id), dadosAnon) } catch (e) {}
-      }
-
-      // 3. Apaga subcoleções do usuário.
+      // 2. Apaga subcoleções do usuário.
       // "Já vi" decrementa a popularidade; "Quero ver" NÃO — ele nunca incrementa
       // (ver toggleJaVi/toggleQueroVer no Musical.jsx), então só apaga o documento.
       {
@@ -1128,7 +1148,7 @@ async function toggleVerificado() {
 
           {banido && (
             <p style={{ color: "#cc0000", fontSize: "15px", fontWeight: "600", margin: 0 }}>
-              Esta conta está banida{isProprioPerfil ? ". Você não pode votar, comentar, seguir ou usar listas." : "."}
+              Esta conta está banida{isProprioPerfil ? ". Você não pode votar, escrever impressões, seguir ou usar listas." : "."}
             </p>
           )}
 
@@ -1316,7 +1336,7 @@ async function toggleVerificado() {
           <div style={{ marginTop: "32px", paddingTop: "20px", borderTop: "1px solid #eee" }}>
             <p style={{ fontSize: "16px", fontWeight: 700, color: "#cc0000", margin: "0 0 6px" }}>Excluir minha conta</p>
             <p style={{ fontSize: "14px", color: "#666", margin: "0 0 14px", lineHeight: 1.5 }}>
-              Deletar sua conta apaga permanentemente suas avaliações, listas ("já vi", "quero ver", top 5), conexões de seguir e mensagens. Seus comentários são mantidos, mas ficam anônimos ("Usuário removido"). Essa ação não pode ser desfeita.
+              Deletar sua conta apaga permanentemente suas avaliações, impressões, listas ("já vi", "quero ver", top 5), conexões de seguir e mensagens. Essa ação não pode ser desfeita.
             </p>
             <button onClick={deletarPropriaConta} disabled={processandoConta}
               style={{ background: "transparent", color: "#cc0000", border: "1px solid #cc0000", borderRadius: "8px", padding: "10px 20px", fontFamily: "var(--fonte-corpo)", fontSize: "15px", fontWeight: 600, cursor: processandoConta ? "not-allowed" : "pointer", opacity: processandoConta ? 0.6 : 1 }}>
@@ -1573,11 +1593,11 @@ async function toggleVerificado() {
       <nav aria-label="Seções do perfil" style={{ display: "flex", gap: "4px", borderBottom: "2px solid #ddd7ca", marginBottom: "20px", overflowX: "auto", overflowY: "hidden", flexWrap: "nowrap", WebkitOverflowScrolling: "touch", scrollbarWidth: "none" }}>
         {[
           { id: "avaliacoes", label: "Avaliações", total: votos.length },
+          { id: "impressoes", label: "Impressões", total: impressoes.length },
           { id: "sessoes", label: "Ingressos", total: totalIngressos },
           ...(reacoesPublicas || isProprioPerfil ? [{ id: "reacoes", label: "Recomendados", total: reacoesUsuario.gostei.length }] : []),
           { id: "vistos", label: "Já vi / Não vi", total: null },
           { id: "listas", label: "Listas", total: listas.length },
-          { id: "comentarios", label: "Comentários", total: comentarios.length },
         ].map(tab => {
           const ativa = tabAtiva === tab.id
           return (
@@ -1599,7 +1619,7 @@ async function toggleVerificado() {
           <div style={{ display: "flex", alignItems: "center", gap: "16px", marginBottom: "16px", flexWrap: "wrap" }}>
             {isProprioPerfil && (
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                <span style={{ display: "inline-flex", alignItems: "center", gap: "8px", fontSize: "16px", color: "#555" }}><IconeCadeado /> Suas avaliações são privadas, só você vê.</span>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: "8px", fontSize: "16px", color: "#555" }}><IconeCadeado /> Suas avaliações são privadas. Só aparecem para os outros as notas das impressões que você publicar.</span>
               </div>
             )}
           </div>
@@ -1751,23 +1771,19 @@ async function toggleVerificado() {
         </div>
       )}
 
-      {tabAtiva === "comentarios" && (
-        <div>
-          {comentarios.length === 0 ? (
-            <p className="login-aviso">{isProprioPerfil ? <span><span style={{ fontSize: "20px" }}>💬</span><br />Você ainda não comentou em nenhum musical.<br /><a href="/" style={{ color: "#b8960a", fontWeight: "600", textDecoration: "none" }}>Explorar musicais →</a></span> : "Este usuário ainda não fez nenhum comentário."}</p>
-          ) : (
-            comentarios.map(c => {
-              const musical = musicais[c.musicalId]
-              return (
-                <a key={c.id} href={"/musical/" + c.musicalId} className="comentario-item"
-                  style={{ display: "block", textDecoration: "none", color: "inherit", cursor: "pointer" }}>
-                  <p style={{ fontSize: "13px", fontWeight: "500", color: "#F5C518", marginBottom: "4px" }}>{musical?.titulo}</p>
-                  <p className="comentario-texto">{c.texto}</p>
-                </a>
-              )
-            })
-          )}
-        </div>
+      {tabAtiva === "impressoes" && (
+        <AbaImpressoes
+          impressoes={impressoes}
+          setImpressoes={setImpressoes}
+          musicais={musicais}
+          votos={votos}
+          isProprioPerfil={isProprioPerfil}
+          isAdmin={isAdmin}
+          usuarioLogado={usuarioLogado}
+          donoId={userId}
+          nomeDono={nomePerfil}
+          mostrarToast={mostrarToast}
+        />
       )}
 
       {/* LISTAS PERSONALIZADAS (do dono do perfil) */}

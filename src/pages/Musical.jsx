@@ -14,6 +14,8 @@ import { dataDeHojeSP, dataCurta, limparTemporadas, situacaoTemporada, ehUltimas
 import { ehAdmin } from "../admins";
 import ModalContribuir, { registrarAvaliacao } from "../components/ModalContribuir";
 import { ESSENCIAIS, ESSENCIAL_CAMPO, COMPLEMENTARES, TIPOS_OBRA, montarEquipeDeStrings, extrairIdYoutube, rotuloAlbum, premiosDeDocumento, lerMusicas, NOMES_ATOS, rotuloMusica } from "../musicalSchema";
+import MinhasImpressoes from "../components/MinhasImpressoes";
+import { sincronizarNota } from "../impressoes";
 import Ingresso, { BotaoIngressos, hojeSP, numerarSessoes, teatrosDoMusical, formatarDataIngresso } from "../components/Ingresso";
 
 function nomesClicaveis(texto) {
@@ -802,6 +804,9 @@ async function fazerUploadCapa(arquivo) {
       try { await updateDoc(doc(db, "musicais", id), { popularidade: increment(1) }) }
       catch (e) { console.error("popularidade", e) }
     }
+    // Se a pessoa publicou impressões, a nota que aparece no perfil acompanha a mudança.
+    try { await sincronizarNota(usuario.uid, id, estrelas) }
+    catch (e) { console.error("nota da impressão", e) }
     setVotoAtual(estrelas)
     setJaVi(true)
     setQueroVer(false)
@@ -837,9 +842,12 @@ async function fazerUploadCapa(arquivo) {
       transaction.update(musicalRef, { totalVotos, somaEstrelas, distribuicao })
     })
 
+    let notaPublicaFalhou = false
+    try { await sincronizarNota(usuario.uid, id, null) }
+    catch (e) { console.error("nota da impressão", e); notaPublicaFalhou = true }
     setVotoAtual(null)
     setConfirmandoRemocao(false)
-    mostrarToast("Avaliação removida.")
+    mostrarToast(notaPublicaFalhou ? "Avaliação removida, mas a nota ainda aparece nas suas impressões. Edite e salve o texto." : "Avaliação removida.")
   }
 
   async function toggleQueroVer() {
@@ -1921,7 +1929,7 @@ if (!musical) return (
           {/* ── AVALIAÇÃO ── */}
           <div ref={avaliacaoRef}>
             <p className="avaliacao-titulo">{votoAtual ? `Sua avaliação: ${votoAtual} ★ (clique para mudar)` : "Avalie este musical"}</p>
-            <p style={{ fontSize: "13px", color: "#999", marginTop: "-4px", marginBottom: "12px" }}>Sua nota é privada — só você vê.</p>
+            <p style={{ fontSize: "13px", color: "#999", marginTop: "-4px", marginBottom: "12px" }}>Sua nota é privada. Os outros só veem se você publicar suas impressões no seu perfil.</p>
             <Estrelas votoAtual={votoAtual} onVotar={votar} />
           </div>
 
@@ -1938,6 +1946,9 @@ if (!musical) return (
               )}
             </div>
           )}
+
+          {/* ── MINHAS IMPRESSÕES (cada um só vê a própria aqui) ── */}
+          <MinhasImpressoes musical={musical} usuario={usuario} jaVi={jaVi} votoAtual={votoAtual} mostrarToast={mostrarToast} />
 
           {/* ── RECOMENDAÇÃO ── */}
           <div style={{ marginTop: "24px", marginBottom: "8px" }}>
