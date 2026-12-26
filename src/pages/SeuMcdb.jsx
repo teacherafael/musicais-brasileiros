@@ -17,6 +17,7 @@ import html2canvas from "html2canvas"
 import { db, auth } from "../firebase"
 import { lerIndiceHome } from "../indiceHome"
 import { encontrarTeatroPorNome } from "../data/teatros"
+import { carregarTeatros } from "../teatrosBanco"
 import logoMcdb from "../assets/mcdb-logo-card.png"
 import logoMusicalCast from "../assets/musical-cast-logo.png"
 
@@ -203,6 +204,7 @@ function SeuMcdb() {
           getDocs(collection(db, "usuarios", uid, "jaVi")),
           getDocs(collection(db, "usuarios", uid, "sessoesAssistidas")),
           getDoc(doc(db, "usuarios", uid)),
+          carregarTeatros(),
         ])
 
         const dadosUsuario = usuarioDoc.exists() ? usuarioDoc.data() : {}

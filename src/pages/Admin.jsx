@@ -10,6 +10,8 @@ import AdminProdutor from "../components/AdminProdutor"
 import { lerIndiceHome } from "../indiceHome"
 import { cartazParaIndice, limparTemporadas, dataDeHojeSP } from "../cartaz"
 import EditorTemporadas from "../components/EditorTemporadas"
+import PainelTeatros from "../components/PainelTeatros"
+import { carregarTeatros } from "../teatrosBanco"
 import {
   ESSENCIAIS,
   ESSENCIAL_CAMPO,
@@ -102,6 +104,7 @@ function dividirEmPartes(itens) {
 }
 
 async function gerarIndiceHome() {
+  await carregarTeatros(true) // a cidade do Em cartaz vem do cadastro de teatros
   const snap = await getDocs(collection(db, "musicais"))
   const itens = snap.docs
     .filter(d => d.data().status !== "rascunho")
@@ -563,6 +566,7 @@ async function fazerUploadCapaNovo(arquivo) {
     setFontesNovo([])
     setPremiosNovo([])
     setCuriosidadesNovo([])
+    setTemporadasNovo([])
     setRascunhoId(null)
     try { await gerarIndiceHome() } catch (e) { /* não bloqueia a publicação */ }
     alert("Musical publicado!")
@@ -1310,6 +1314,9 @@ async function fazerUploadCapaNovo(arquivo) {
         <button onClick={() => trocarAba("entidades")} className={aba === "entidades" ? "btn-comentar" : "btn-sair"}>
           🎭 Entidades {carregadas.has("entidades") && entidades.length > 0 && `(${entidades.length})`}
         </button>
+        <button onClick={() => trocarAba("teatros")} className={aba === "teatros" ? "btn-comentar" : "btn-sair"}>
+          Teatros
+        </button>
         <button onClick={() => trocarAba("pendencias")} className={aba === "pendencias" ? "btn-comentar" : "btn-sair"}>
           Pendências
         </button>
@@ -1543,7 +1550,7 @@ async function fazerUploadCapaNovo(arquivo) {
           <div style={{ display: "flex", gap: "12px", flexWrap: "wrap" }}>
             <button className="btn-comentar" onClick={() => salvarNovo("publicado")}>✅ Publicar musical</button>
             <button className="btn-sair" onClick={() => salvarNovo("rascunho")}>💾 Salvar rascunho</button>
-            <button className="btn-sair" onClick={() => { setFormNovo({ programaDigital: "" }); setCapaNovo(""); setTeatrosNovo([]); setEquipeNovo(equipeInicial()); setMusicosNovo([]); setFontesNovo([]); setPremiosNovo([]); setCuriosidadesNovo([]); setRascunhoId(null) }}>Limpar</button>
+            <button className="btn-sair" onClick={() => { setFormNovo({ programaDigital: "" }); setCapaNovo(""); setTeatrosNovo([]); setEquipeNovo(equipeInicial()); setMusicosNovo([]); setFontesNovo([]); setPremiosNovo([]); setCuriosidadesNovo([]); setTemporadasNovo([]); setRascunhoId(null) }}>Limpar</button>
           </div>
         </div>
         </>
@@ -1938,6 +1945,8 @@ async function fazerUploadCapaNovo(arquivo) {
         </>
       ) : aba === "produtor" && ehDonoDoJogo(usuario) ? (
         <AdminProdutor />
+      ) : aba === "teatros" ? (
+        <PainelTeatros usuario={usuario} atualizarIndice={gerarIndiceHome} />
       ) : aba === "pendencias" ? (
         <PainelPendencias />
       ) : aba === "comunicado" ? (

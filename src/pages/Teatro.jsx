@@ -4,9 +4,11 @@ import { useParams, Link } from "react-router-dom";
 import { lerIndiceHome } from "../indiceHome";
 import { teatros, encontrarTeatroPorNome } from "../data/teatros";
 import VisaoPlateia from "../components/VisaoPlateia";
+import { useTeatros } from "../teatrosBanco";
 
 export default function Teatro() {
   const { id } = useParams();
+  const { carregado } = useTeatros();
   const teatro = teatros.find((t) => t.id === id);
 
   const [musicais, setMusicais] = useState([]);
@@ -20,7 +22,7 @@ export default function Teatro() {
   }, [teatro])
 
   useEffect(() => {
-    if (!teatro) return;
+    if (!teatro || !carregado) return;
 
     function anosNesteTeatro(musical, nomesDoTeatro) {
       const fonte = (musical.teatros && musical.teatros.length > 0)
@@ -56,9 +58,13 @@ export default function Teatro() {
     }
 
     buscarMusicais();
-  }, [id]);
+  }, [teatro, carregado]);
 
-  // Teatro não cadastrado no arquivo teatros.js
+  if (!teatro && !carregado) {
+    return <p style={{ maxWidth: 900, margin: "40px auto", padding: "0 20px", color: "#888" }}>Carregando...</p>;
+  }
+
+  // Teatro não cadastrado
   if (!teatro) {
     return (
       <div style={{ maxWidth: 800, margin: "60px auto", padding: "0 20px", textAlign: "center" }}>
@@ -98,11 +104,7 @@ export default function Teatro() {
         {/* Info do teatro */}
         <div style={{ color: "#555", fontSize: 17, lineHeight: 1.7 }}>
           {teatro.endereco && <div>📍 {teatro.endereco}</div>}
-          {teatro.bairro && teatro.cidade && (
-            <div>
-              {teatro.bairro} · {teatro.cidade}
-            </div>
-          )}
+          <div>{[teatro.bairro, teatro.cidade].filter(Boolean).join(" · ")}</div>
           {teatro.aliases.length > 0 && (
             <div style={{ marginTop: 6, fontSize: 13, color: "#888" }}>
               Outros nomes deste teatro:{" "}

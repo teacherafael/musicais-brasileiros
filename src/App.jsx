@@ -21,6 +21,7 @@ import Sobre from "./pages/Sobre"
 import Pessoa from "./pages/Pessoa"
 import Teatro from "./pages/Teatro"
 import Teatros from "./pages/Teatros"
+import { carregarTeatros, useTeatros } from "./teatrosBanco"
 import AdminVisoes from "./pages/AdminVisoes"
 import Mensagens from "./pages/Mensagens"
 import Conversa from "./pages/Conversa"
@@ -83,6 +84,10 @@ function ScrollToTop() {
 }
 
 function App() {
+  // Teatros cadastrados no admin: lê uma vez e redesenha a página quando chegam
+  useTeatros()
+  useEffect(() => { carregarTeatros() }, [])
+
   return (
     <BrowserRouter>
       <Header />

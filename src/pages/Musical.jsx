@@ -1254,7 +1254,7 @@ if (!musical) return (
                       {item.teatro.trim() && (
                         teatroAchado
                           ? <p style={{ fontSize: "13px", color: "#888", margin: "4px 0 0" }}>{teatroAchado.cidade}</p>
-                          : <p style={{ fontSize: "13px", color: "#cc7a00", margin: "4px 0 0" }}>Este teatro não está no teatros.js: a cidade e o endereço não vão aparecer.</p>
+                          : <p style={{ fontSize: "13px", color: "#cc7a00", margin: "4px 0 0" }}>Este teatro não está cadastrado: a cidade e o endereço não vão aparecer.</p>
                       )}
                     </div>
                     <div style={{ minWidth: 0 }}>

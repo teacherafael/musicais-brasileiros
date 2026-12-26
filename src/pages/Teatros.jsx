@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { lerIndiceHome } from "../indiceHome";
 import { teatros } from "../data/teatros";
+import { carregarTeatros, useTeatros } from "../teatrosBanco";
 
 // Para a busca: ignora acento e maiúscula.
 const paraBusca = (s) =>
@@ -22,6 +23,7 @@ function nomesDosTeatros(musical) {
 }
 
 export default function Teatros() {
+  const { versao } = useTeatros();
   const [busca, setBusca] = useState("");
   const [contagem, setContagem] = useState({});
   const [carregando, setCarregando] = useState(true);
@@ -31,7 +33,7 @@ export default function Teatros() {
     let ativo = true;
 
     (async () => {
-      const indice = await lerIndiceHome().catch(() => null);
+      const [indice] = await Promise.all([lerIndiceHome().catch(() => null), carregarTeatros()]);
       const itens = indice ? indice.itens : [];
 
       const idPorNome = new Map();
@@ -84,7 +86,7 @@ export default function Teatros() {
       }))
       // Cidades com mais teatros primeiro (São Paulo e Rio no topo)
       .sort((a, b) => b.lista.length - a.lista.length || a.cidade.localeCompare(b.cidade, "pt-BR"));
-  }, [busca, contagem]);
+  }, [busca, contagem, versao]);
 
   return (
     <div style={{ maxWidth: 900, margin: "40px auto", padding: "0 20px" }}>
