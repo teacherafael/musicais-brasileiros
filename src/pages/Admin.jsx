@@ -8,7 +8,8 @@ import EnviarComunicado from "../components/EnviarComunicado"
 import PainelPendencias from "../components/PainelPendencias"
 import AdminProdutor from "../components/AdminProdutor"
 import { lerIndiceHome } from "../indiceHome"
-import { cartazParaIndice } from "../cartaz"
+import { cartazParaIndice, limparTemporadas, dataDeHojeSP } from "../cartaz"
+import EditorTemporadas from "../components/EditorTemporadas"
 import {
   ESSENCIAIS,
   ESSENCIAL_CAMPO,
@@ -209,6 +210,7 @@ function Admin() {
   const [fontesNovo, setFontesNovo] = useState([])
   const [premiosNovo, setPremiosNovo] = useState([])
   const [curiosidadesNovo, setCuriosidadesNovo] = useState([])
+  const [temporadasNovo, setTemporadasNovo] = useState([])
   const [rascunhoId, setRascunhoId] = useState(null)
   const [rascunhosAdmin, setRascunhosAdmin] = useState([])
   const [enviandoCapaNovo, setEnviandoCapaNovo] = useState(false)
@@ -505,6 +507,8 @@ async function fazerUploadCapaNovo(arquivo) {
     const payload = {
       ...montarPayload(formNovo, equipeNovo, musicosNovo, teatrosNovo, capaNovo, fontesNovo, premiosNovo),
       curiosidades: curiosidadesNovo.map(t => t.trim()).filter(Boolean),
+      temporadasCartaz: limparTemporadas(temporadasNovo),
+      cartazConferidoEm: limparTemporadas(temporadasNovo).length > 0 ? dataDeHojeSP() : "",
       galeria: galeriaNova,
       videos: videosNovos,
     }
@@ -588,6 +592,8 @@ async function fazerUploadCapaNovo(arquivo) {
     setPremiosNovo(premiosDeDocumento(r))
     setCuriosidadesNovo(Array.isArray(r.curiosidades) ? r.curiosidades : [])
     setCapaNovo(r.capa || "")
+    setTemporadasNovo(limparTemporadas(r.temporadasCartaz))
+    setCuriosidadesNovo(Array.isArray(r.curiosidades) ? r.curiosidades : [])
     setRascunhoId(r.id)
   }
 
@@ -604,7 +610,7 @@ async function fazerUploadCapaNovo(arquivo) {
       setMusicosNovo([])
       setFontesNovo([])
       setPremiosNovo([])
-      setCuriosidadesNovo([])
+      setCuriosidadesNovo([]); setTemporadasNovo([])
     }
   }
 
@@ -1492,6 +1498,7 @@ async function fazerUploadCapaNovo(arquivo) {
           {editorMusicos}
           {campoNovo("Ano", "ano")}
           {renderEditorTeatros(teatrosNovo, setTeatrosNovo, moverTeatroNovo)}
+          <EditorTemporadas temporadas={temporadasNovo} setTemporadas={setTemporadasNovo} />
           {renderEditorMusicas(formNovo.musicas, valor => setFormNovo(prev => ({ ...prev, musicas: valor })))}
 
           {campoNovo("Galeria de fotos (uma URL por linha — opcional: url | crédito)", "galeria", true)}
