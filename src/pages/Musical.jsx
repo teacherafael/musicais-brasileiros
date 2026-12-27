@@ -1701,7 +1701,7 @@ if (!musical) return (
           {/* ── SINOPSE ── */}
           {musical.sinopse && (
             <div style={{ marginBottom: "24px" }}>
-              <p style={{ fontSize: "13px", fontWeight: "700", color: "var(--cor-titulo)", textTransform: "uppercase", letterSpacing: "1px", marginBottom: "8px" }}>Sinopse</p>
+              <p style={{ fontFamily: "var(--fonte-titulo)", fontSize: "21px", fontWeight: "500", color: "var(--cor-titulo)", lineHeight: 1.3, marginBottom: "8px" }}>Sinopse</p>
               <p className="sinopse" style={{ marginBottom: 0 }}>{musical.sinopse}</p>
             </div>
           )}
@@ -1712,7 +1712,7 @@ if (!musical) return (
           {temPersonagens(musical) && <ElencoComPersonagens musical={musical} />}
           {!temPersonagens(musical) && musical.elenco && (
             <div style={{ marginBottom: "24px" }}>
-              <p style={{ fontSize: "13px", fontWeight: "700", color: "var(--cor-titulo)", textTransform: "uppercase", letterSpacing: "1px", marginBottom: "8px" }}>Elenco de estreia</p>
+              <p style={{ fontFamily: "var(--fonte-titulo)", fontSize: "21px", fontWeight: "500", color: "var(--cor-titulo)", lineHeight: 1.3, marginBottom: "8px" }}>Elenco de estreia</p>
               <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
                 {musical.elenco.split(",").map(nome => {
                   const n = nome.trim()
@@ -1724,7 +1724,7 @@ if (!musical) return (
 
           {!temPersonagens(musical) && musical.elencoAdicional && (
             <div style={{ marginBottom: "24px" }}>
-              <p style={{ fontSize: "13px", fontWeight: "700", color: "var(--cor-titulo)", textTransform: "uppercase", letterSpacing: "1px", marginBottom: "8px" }}>Elenco adicional</p>
+              <p style={{ fontFamily: "var(--fonte-titulo)", fontSize: "21px", fontWeight: "500", color: "var(--cor-titulo)", lineHeight: 1.3, marginBottom: "8px" }}>Elenco adicional</p>
               <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
                 {musical.elencoAdicional.split(",").map(nome => {
                   const n = nome.trim()
@@ -1767,7 +1767,7 @@ if (!musical) return (
           {atosMusicas.length > 0 && (
             <div style={{ marginBottom: "24px" }}>
               <hr className="divider" />
-              <p style={{ fontSize: "13px", fontWeight: "700", color: "var(--cor-titulo)", textTransform: "uppercase", letterSpacing: "1px", marginBottom: "12px" }}>Músicas</p>
+              <p style={{ fontFamily: "var(--fonte-titulo)", fontSize: "21px", fontWeight: "500", color: "var(--cor-titulo)", lineHeight: 1.3, marginBottom: "12px" }}>Músicas</p>
               <div style={{ display: "grid", gridTemplateColumns: atosMusicas.length > 1 ? "repeat(auto-fit, minmax(240px, 1fr))" : "1fr", gap: "24px 40px" }}>
                 {atosMusicas.map((ato, i) => (
                   <div key={i}>
@@ -2060,7 +2060,7 @@ if (!musical) return (
           {Array.isArray(musical.fontes) && musical.fontes.some(f => f && f.descricao) && (
             <div style={{ marginBottom: "24px" }}>
               <hr className="divider" />
-              <p style={{ fontSize: "13px", fontWeight: "700", color: "var(--cor-titulo)", textTransform: "uppercase", letterSpacing: "1px", marginBottom: "10px" }}>Fontes</p>
+              <p style={{ fontFamily: "var(--fonte-titulo)", fontSize: "21px", fontWeight: "500", color: "var(--cor-titulo)", lineHeight: 1.3, marginBottom: "10px" }}>Fontes</p>
               <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: "6px" }}>
                 {musical.fontes.filter(f => f && f.descricao).map((f, i) => (
                   <li key={i} style={{ fontSize: "13px", color: "#666", lineHeight: 1.4 }}>
