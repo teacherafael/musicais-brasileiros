@@ -41,7 +41,7 @@ function separarElenco(texto, mapa) {
   listaDeNomes(texto).forEach(nome => {
     const papel = mapa.get(chave(nome))
     if (!papel) grupos.semPersonagem.push({ nome, papel: "" })
-    else if (/^ensemble\b/i.test(papel)) grupos.ensemble.push({ nome, papel: papel.replace(/^ensemble[\s,;/-]*/i, "") })
+    else if (/^ensemble\b/i.test(papel)) grupos.ensemble.push({ nome, papel: papel.replace(/^ensemble/i, "ensemble") })
     else if (/^swing\b/i.test(papel)) grupos.ensemble.push({ nome, papel: papel.replace(/^swing/i, "swing") })
     else grupos.papeis.push({ nome, papel })
   })
