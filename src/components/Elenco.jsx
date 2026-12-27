@@ -63,9 +63,10 @@ function NomeLink({ nome }) {
   )
 }
 
-function NomesCorridos({ itens }) {
+function NomesCorridos({ itens, rotulo }) {
   return (
     <p style={{ fontSize: "16px", color: "#666", lineHeight: 1.75, margin: "12px 0 0" }}>
+      {rotulo && <strong style={{ color: "var(--cor-titulo)", fontWeight: "600" }}>{rotulo}: </strong>}
       {itens.map((item, i) => (
         <span key={i}>
           <NomeLink nome={item.nome} />
@@ -104,13 +105,30 @@ function Secao({ titulo, texto, mapa }) {
   )
 }
 
+// Elenco adicional: tudo em texto corrido. O ensemble entra como "Ensemble:" no começo
+// do parágrafo, sem título próprio, para não parecer uma seção separada.
+function SecaoCorrida({ titulo, texto, mapa }) {
+  const { papeis, semPersonagem, ensemble } = separarElenco(texto, mapa)
+  const principais = [...papeis, ...semPersonagem]
+  if (principais.length + ensemble.length === 0) return null
+  return (
+    <div style={{ marginBottom: "24px" }}>
+      <p style={{ fontFamily: "var(--fonte-titulo)", fontSize: "21px", fontWeight: "500", color: "var(--cor-titulo)", lineHeight: 1.3, marginBottom: 0 }}>{titulo}</p>
+      <div style={{ marginTop: "-6px" }}>
+        {principais.length > 0 && <NomesCorridos itens={principais} />}
+        {ensemble.length > 0 && <NomesCorridos itens={ensemble} rotulo="Ensemble" />}
+      </div>
+    </div>
+  )
+}
+
 // Página do musical: elenco de estreia e elenco adicional com personagens
 export function ElencoComPersonagens({ musical }) {
   const { mapa } = lerPersonagens(musical.personagens)
   return (
     <>
       <Secao titulo="Elenco de estreia" texto={musical.elenco} mapa={mapa} />
-      <Secao titulo="Elenco adicional" texto={musical.elencoAdicional} mapa={mapa} />
+      <SecaoCorrida titulo="Elenco adicional" texto={musical.elencoAdicional} mapa={mapa} />
     </>
   )
 }
