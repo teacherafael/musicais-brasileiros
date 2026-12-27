@@ -89,6 +89,26 @@ export function lerMusicas(texto) {
   return atos.filter(ato => ato.length > 0)
 }
 
+// ── Duração ──────────────────────────────────────────────────────────────────
+// `duracao` é o total em minutos (número), já contando o intervalo.
+// `duracaoIntervalo` diz se a montagem tem intervalo. 0 ou ausente = não informada.
+export function lerDuracao(valor) {
+  const n = Math.round(Number(valor))
+  return Number.isFinite(n) && n > 0 ? n : 0
+}
+
+// Texto da página do musical: "2h10, com intervalo", "2h", "50 min". Vazio se não informada.
+export function formatarDuracao(m) {
+  const total = lerDuracao(m?.duracao)
+  if (total === 0) return ""
+  const horas = Math.floor(total / 60)
+  const minutos = total % 60
+  const tempo = horas === 0
+    ? `${minutos} min`
+    : `${horas}h${minutos > 0 ? String(minutos).padStart(2, "0") : ""}`
+  return m.duracaoIntervalo === true ? `${tempo}, com intervalo` : tempo
+}
+
 // ── Cargos complementares ────────────────────────────────────────────────────
 // Gravam dentro do array `equipeCriativa`. Esta é a lista que aparece tanto no
 // admin quanto (a partir de agora) no formulário público de sugestão.
@@ -269,13 +289,18 @@ export function montarPayload(form, equipe, musicos, teatros, capa, fontes, prem
     direcaoMusical: planos.direcaoMusical,
     versionista: planos.versionista,
     textoOriginal: planos.textoOriginal,
-    musicaOriginal: planos.musicaOriginal,    musicaOriginal: planos.musicaOriginal,
+    musicaOriginal: planos.musicaOriginal,
     cancoesExistentes: equipe.some(r => r.essencial && r.funcao === "Música Original" && r.cancoes === true),
     producao: planos.producao,
     equipeCriativa,
     elenco: form.elenco || "",
     elencoAdicional: form.elencoAdicional || "",
     ano: form.ano || "",
+    // Só entra quando o formulário tem o campo (admin). A sugestão pública não envia duração.
+    ...(form.duracao !== undefined ? {
+      duracao: lerDuracao(form.duracao),
+      duracaoIntervalo: lerDuracao(form.duracao) > 0 && form.duracaoIntervalo === true,
+    } : {}),
     teatro: teatrosLimpos[0]?.teatros[0] || "",
     teatros: teatrosLimpos,
     musicos: musicosLimpos,

@@ -12,6 +12,7 @@ import { cartazParaIndice, limparTemporadas, dataDeHojeSP } from "../cartaz"
 import EditorTemporadas from "../components/EditorTemporadas"
 import PainelTeatros from "../components/PainelTeatros"
 import { CampoPersonagens } from "../components/Elenco"
+import CampoDuracao from "../components/CampoDuracao"
 import { carregarTeatros } from "../teatrosBanco"
 import {
   ESSENCIAIS,
@@ -586,6 +587,8 @@ async function fazerUploadCapaNovo(arquivo) {
       elencoAdicional: r.elencoAdicional || "",
       personagens: r.personagens || "",
       ano: r.ano || "",
+      duracao: r.duracao || 0,
+      duracaoIntervalo: r.duracaoIntervalo === true,
       programaDigital: r.programaDigital || "",
       linkAlbum: r.linkAlbum || "",
       musicas: r.musicas || "",
@@ -681,6 +684,8 @@ async function fazerUploadCapaNovo(arquivo) {
       elencoAdicional: s.elencoAdicional || "",
       personagens: s.personagens || "",
       ano: s.ano || "",
+      duracao: s.duracao || 0,
+      duracaoIntervalo: s.duracaoIntervalo === true,
       programaDigital: s.programaDigital || "",
       linkAlbum: s.linkAlbum || "",
       musicas: s.musicas || "",
@@ -743,6 +748,8 @@ async function fazerUploadCapaNovo(arquivo) {
         elenco: sugestao.elenco,
         elencoAdicional: sugestao.elencoAdicional,
         ano: sugestao.ano,
+        duracao: sugestao.duracao,
+        duracaoIntervalo: sugestao.duracaoIntervalo,
         programaDigital: sugestao.programaDigital,
         linkAlbum: sugestao.linkAlbum,
         musicas: sugestao.musicas,
@@ -1365,6 +1372,7 @@ async function fazerUploadCapaNovo(arquivo) {
                   <CampoPersonagens form={formSugestao} setForm={setFormSugestao} />
                   {renderEditorMusicos(musicosEdicao, setMusicosEdicao)}
                   {campoSugestao("Ano", "ano")}
+                  <CampoDuracao form={formSugestao} setForm={setFormSugestao} />
                   {renderEditorTeatros(teatrosEdicao, setTeatrosEdicao, moverTeatroEdicao)}
                   {renderEditorMusicas(formSugestao.musicas, valor => setFormSugestao(prev => ({ ...prev, musicas: valor })))}
                   {campoSugestao("Galeria de fotos (uma URL por linha, opcional: url | crédito)", "galeria", true)}
@@ -1512,6 +1520,7 @@ async function fazerUploadCapaNovo(arquivo) {
           <CampoPersonagens form={formNovo} setForm={setFormNovo} />
           {editorMusicos}
           {campoNovo("Ano", "ano")}
+          <CampoDuracao form={formNovo} setForm={setFormNovo} />
           {renderEditorTeatros(teatrosNovo, setTeatrosNovo, moverTeatroNovo)}
           <EditorTemporadas temporadas={temporadasNovo} setTemporadas={setTemporadasNovo} />
           {renderEditorMusicas(formNovo.musicas, valor => setFormNovo(prev => ({ ...prev, musicas: valor })))}

@@ -13,10 +13,11 @@ import { encontrarTeatroPorNome, teatros as TEATROS_CADASTRADOS } from "../data/
 import { dataDeHojeSP, dataCurta, limparTemporadas, situacaoTemporada, ehUltimasSessoes, temporadasVisiveis } from "../cartaz";
 import { ehAdmin } from "../admins";
 import ModalContribuir, { registrarAvaliacao } from "../components/ModalContribuir";
-import { ESSENCIAIS, ESSENCIAL_CAMPO, COMPLEMENTARES, TIPOS_OBRA, montarEquipeDeStrings, extrairIdYoutube, rotuloAlbum, premiosDeDocumento, lerMusicas, NOMES_ATOS, rotuloMusica } from "../musicalSchema";
+import { ESSENCIAIS, ESSENCIAL_CAMPO, COMPLEMENTARES, TIPOS_OBRA, montarEquipeDeStrings, extrairIdYoutube, rotuloAlbum, premiosDeDocumento, lerMusicas, NOMES_ATOS, rotuloMusica, lerDuracao, formatarDuracao } from "../musicalSchema";
 import MinhasImpressoes from "../components/MinhasImpressoes";
 import { sincronizarNota } from "../impressoes";
 import { temPersonagens, ElencoComPersonagens, CampoPersonagens } from "../components/Elenco";
+import CampoDuracao from "../components/CampoDuracao";
 import Ingresso, { BotaoIngressos, hojeSP, numerarSessoes, teatrosDoMusical, formatarDataIngresso } from "../components/Ingresso";
 
 function nomesClicaveis(texto) {
@@ -570,6 +571,7 @@ async function fazerUploadCapa(arquivo) {
       elenco: musical.elenco || "", elencoAdicional: musical.elencoAdicional || "",
       personagens: musical.personagens || "",
       ano: musical.ano || "", teatro: musical.teatro || "",
+      duracao: musical.duracao || 0, duracaoIntervalo: musical.duracaoIntervalo === true,
       capa: musical.capa || "", programaDigital: musical.programaDigital || "",
       linkAlbum: musical.linkAlbum || "",
       musicas: musical.musicas || "",
@@ -698,6 +700,8 @@ async function fazerUploadCapa(arquivo) {
       cartazConferidoEm,
       // Com temporada cadastrada, quem decide o "em cartaz" são as datas: a estrela manual desliga.
       ...(temporadasLimpas.length > 0 ? { destaque: false } : {}),
+      duracao: lerDuracao(formEdicao.duracao),
+      duracaoIntervalo: lerDuracao(formEdicao.duracao) > 0 && formEdicao.duracaoIntervalo === true,
       musicas: (formEdicao.musicas || "").trim(),
       personagens: (formEdicao.personagens || "").trim(),
       galeria: galeriaLimpa,
@@ -1202,6 +1206,7 @@ if (!musical) return (
           </div>
 
           {campo("Ano", "ano")}
+          <CampoDuracao form={formEdicao} setForm={setFormEdicao} />
           {campo("Teatro de estreia", "teatro")}
 
           {/* Editor de teatros */}
@@ -1502,6 +1507,12 @@ if (!musical) return (
               {musical.producao && (
                 <p style={{ fontSize: "15px", color: "#444", marginBottom: "6px" }}>
                   <strong style={{ color: "#1a1a1a" }}>Produção:</strong>{" "}{nomesClicaveis(musical.producao)}
+                </p>
+              )}
+
+              {formatarDuracao(musical) && (
+                <p style={{ fontSize: "15px", color: "#444", marginBottom: "6px" }}>
+                  <strong style={{ color: "#1a1a1a" }}>Duração:</strong>{" "}{formatarDuracao(musical)}
                 </p>
               )}
 
