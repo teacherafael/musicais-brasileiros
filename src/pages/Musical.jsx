@@ -16,6 +16,7 @@ import ModalContribuir, { registrarAvaliacao } from "../components/ModalContribu
 import { ESSENCIAIS, ESSENCIAL_CAMPO, COMPLEMENTARES, TIPOS_OBRA, montarEquipeDeStrings, extrairIdYoutube, rotuloAlbum, premiosDeDocumento, lerMusicas, NOMES_ATOS, rotuloMusica } from "../musicalSchema";
 import MinhasImpressoes from "../components/MinhasImpressoes";
 import { sincronizarNota } from "../impressoes";
+import { temPersonagens, ElencoComPersonagens, CampoPersonagens } from "../components/Elenco";
 import Ingresso, { BotaoIngressos, hojeSP, numerarSessoes, teatrosDoMusical, formatarDataIngresso } from "../components/Ingresso";
 
 function nomesClicaveis(texto) {
@@ -567,6 +568,7 @@ async function fazerUploadCapa(arquivo) {
     setFormEdicao({
       titulo: musical.titulo || "", sinopse: musical.sinopse || "",
       elenco: musical.elenco || "", elencoAdicional: musical.elencoAdicional || "",
+      personagens: musical.personagens || "",
       ano: musical.ano || "", teatro: musical.teatro || "",
       capa: musical.capa || "", programaDigital: musical.programaDigital || "",
       linkAlbum: musical.linkAlbum || "",
@@ -697,6 +699,7 @@ async function fazerUploadCapa(arquivo) {
       // Com temporada cadastrada, quem decide o "em cartaz" são as datas: a estrela manual desliga.
       ...(temporadasLimpas.length > 0 ? { destaque: false } : {}),
       musicas: (formEdicao.musicas || "").trim(),
+      personagens: (formEdicao.personagens || "").trim(),
       galeria: galeriaLimpa,
       videos: videosLimpos,
       direcao: planos.direcao,
@@ -1173,6 +1176,7 @@ if (!musical) return (
 
           {campo("Elenco de estreia", "elenco", true)}
           {campo("Elenco adicional", "elencoAdicional", true)}
+          <CampoPersonagens form={formEdicao} setForm={setFormEdicao} />
 
           {/* Editor de músicos por local */}
           <div style={{ marginBottom: "20px" }}>
@@ -1694,7 +1698,8 @@ if (!musical) return (
           <hr className="divider" />
 
           {/* ── ELENCO (chips) ── */}
-          {musical.elenco && (
+          {temPersonagens(musical) && <ElencoComPersonagens musical={musical} />}
+          {!temPersonagens(musical) && musical.elenco && (
             <div style={{ marginBottom: "24px" }}>
               <p style={{ fontSize: "13px", fontWeight: "700", color: "var(--cor-titulo)", textTransform: "uppercase", letterSpacing: "1px", marginBottom: "8px" }}>Elenco de estreia</p>
               <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
@@ -1706,7 +1711,7 @@ if (!musical) return (
             </div>
           )}
 
-          {musical.elencoAdicional && (
+          {!temPersonagens(musical) && musical.elencoAdicional && (
             <div style={{ marginBottom: "24px" }}>
               <p style={{ fontSize: "13px", fontWeight: "700", color: "var(--cor-titulo)", textTransform: "uppercase", letterSpacing: "1px", marginBottom: "8px" }}>Elenco adicional</p>
               <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
@@ -1722,7 +1727,7 @@ if (!musical) return (
           {temBlocoEquipe && (
             <div style={{ marginBottom: "24px" }}>
               <hr className="divider" />
-              <p style={{ fontSize: "13px", fontWeight: "700", color: "var(--cor-titulo)", textTransform: "uppercase", letterSpacing: "1px", marginBottom: "10px" }}>Equipe</p>
+              <p style={{ fontFamily: "var(--fonte-titulo)", fontSize: "21px", fontWeight: "500", color: "var(--cor-titulo)", lineHeight: 1.3, marginBottom: "10px" }}>Equipe</p>
               <div style={{ display: "flex", flexDirection: "column", gap: "5px" }}>
                 {equipeSecundaria.map((item, i) => (
                   <p key={i} style={{ fontSize: "14px", color: "#444", marginBottom: 0 }}>
@@ -1776,7 +1781,7 @@ if (!musical) return (
           {Array.isArray(musical.curiosidades) && musical.curiosidades.filter(Boolean).length > 0 && (
             <div style={{ marginBottom: "24px" }}>
               <hr className="divider" />
-              <p style={{ fontSize: "13px", fontWeight: "700", color: "var(--cor-titulo)", textTransform: "uppercase", letterSpacing: "1px", marginBottom: "10px" }}>Curiosidades</p>
+              <p style={{ fontFamily: "var(--fonte-titulo)", fontSize: "21px", fontWeight: "500", color: "var(--cor-titulo)", lineHeight: 1.3, marginBottom: "10px" }}>Curiosidades</p>
               <ul style={{ listStyle: "disc", paddingLeft: "20px", margin: 0, display: "flex", flexDirection: "column", gap: "8px" }}>
                 {musical.curiosidades.filter(Boolean).map((c, i) => (
                   <li key={i} style={{ fontSize: "14px", color: "#444", lineHeight: 1.5 }}>{c}</li>
@@ -1788,7 +1793,7 @@ if (!musical) return (
           {musical.galeria && musical.galeria.length > 0 && (
             <div style={{ marginBottom: "24px" }}>
               <hr className="divider" />
-              <p style={{ fontSize: "13px", fontWeight: "700", color: "var(--cor-titulo)", textTransform: "uppercase", letterSpacing: "1px", marginBottom: "10px" }}>Galeria</p>
+              <p style={{ fontFamily: "var(--fonte-titulo)", fontSize: "21px", fontWeight: "500", color: "var(--cor-titulo)", lineHeight: 1.3, marginBottom: "10px" }}>Galeria</p>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(100px, 1fr))", gap: "8px" }}>
                 {musical.galeria.map((foto, i) => (
                   <img
@@ -1808,7 +1813,7 @@ if (!musical) return (
           {Array.isArray(musical.videos) && musical.videos.length > 0 && (
             <div style={{ marginBottom: "24px" }}>
               <hr className="divider" />
-              <p style={{ fontSize: "13px", fontWeight: "700", color: "var(--cor-titulo)", textTransform: "uppercase", letterSpacing: "1px", marginBottom: "10px" }}>Vídeos</p>
+              <p style={{ fontFamily: "var(--fonte-titulo)", fontSize: "21px", fontWeight: "500", color: "var(--cor-titulo)", lineHeight: 1.3, marginBottom: "10px" }}>Vídeos</p>
               <div style={{ display: "flex", gap: "12px", overflowX: "auto", paddingBottom: "8px" }}>
                 {musical.videos.map((v, i) => (
                   <div key={i} onClick={() => setVideoAberto(i)} style={{ flex: "0 0 240px", cursor: "pointer" }}>
@@ -1835,7 +1840,7 @@ if (!musical) return (
             return (
               <div style={{ marginBottom: "24px" }}>
                 <hr className="divider" />
-                <p style={{ fontSize: "13px", fontWeight: "700", color: "var(--cor-titulo)", textTransform: "uppercase", letterSpacing: "1px", marginBottom: "10px" }}>Álbum</p>
+                <p style={{ fontFamily: "var(--fonte-titulo)", fontSize: "21px", fontWeight: "500", color: "var(--cor-titulo)", lineHeight: 1.3, marginBottom: "10px" }}>Álbum</p>
                 <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
                   {links.map((link, i) => (
                     <a key={i} href={link} target="_blank" rel="noopener noreferrer"
@@ -1853,7 +1858,7 @@ if (!musical) return (
           {Array.isArray(musical.premios) && musical.premios.filter(p => p && p.nome).length > 0 && (
             <div style={{ marginBottom: "24px" }}>
               <hr className="divider" />
-              <p style={{ fontSize: "13px", fontWeight: "700", color: "var(--cor-titulo)", textTransform: "uppercase", letterSpacing: "1px", marginBottom: "10px" }}>Prêmios</p>
+              <p style={{ fontFamily: "var(--fonte-titulo)", fontSize: "21px", fontWeight: "500", color: "var(--cor-titulo)", lineHeight: 1.3, marginBottom: "10px" }}>Prêmios</p>
               <div style={{ columns: "2 320px", columnGap: "40px" }}>
                 {musical.premios.filter(p => p && p.nome).map((p, i) => (
                   <div key={i} style={{ display: "flex", alignItems: "flex-start", gap: "12px", breakInside: "avoid", marginBottom: "16px" }}>

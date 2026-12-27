@@ -11,6 +11,7 @@ import { lerIndiceHome } from "../indiceHome"
 import { cartazParaIndice, limparTemporadas, dataDeHojeSP } from "../cartaz"
 import EditorTemporadas from "../components/EditorTemporadas"
 import PainelTeatros from "../components/PainelTeatros"
+import { CampoPersonagens } from "../components/Elenco"
 import { carregarTeatros } from "../teatrosBanco"
 import {
   ESSENCIAIS,
@@ -510,6 +511,7 @@ async function fazerUploadCapaNovo(arquivo) {
     const payload = {
       ...montarPayload(formNovo, equipeNovo, musicosNovo, teatrosNovo, capaNovo, fontesNovo, premiosNovo),
       curiosidades: curiosidadesNovo.map(t => t.trim()).filter(Boolean),
+      personagens: (formNovo.personagens || "").trim(),
       temporadasCartaz: limparTemporadas(temporadasNovo),
       cartazConferidoEm: limparTemporadas(temporadasNovo).length > 0 ? dataDeHojeSP() : "",
       galeria: galeriaNova,
@@ -582,6 +584,7 @@ async function fazerUploadCapaNovo(arquivo) {
       sinopse: r.sinopse || "",
       elenco: r.elenco || "",
       elencoAdicional: r.elencoAdicional || "",
+      personagens: r.personagens || "",
       ano: r.ano || "",
       programaDigital: r.programaDigital || "",
       linkAlbum: r.linkAlbum || "",
@@ -676,6 +679,7 @@ async function fazerUploadCapaNovo(arquivo) {
       sinopse: s.sinopse || "",
       elenco: s.elenco || "",
       elencoAdicional: s.elencoAdicional || "",
+      personagens: s.personagens || "",
       ano: s.ano || "",
       programaDigital: s.programaDigital || "",
       linkAlbum: s.linkAlbum || "",
@@ -697,6 +701,7 @@ async function fazerUploadCapaNovo(arquivo) {
     const payload = {
       ...montarPayload(formSugestao, equipeEdicao, musicosEdicao, teatrosEdicao, capas[sugestaoId] || "", fontesEdicao, premiosEdicao),
       curiosidades: curiosidadesEdicao.map(t => t.trim()).filter(Boolean),
+      personagens: (formSugestao.personagens || "").trim(),
       galeria: galeriaDeTexto(formSugestao.galeria),
       videos: videosDeTexto(formSugestao.videos),
     }
@@ -755,6 +760,7 @@ async function fazerUploadCapaNovo(arquivo) {
       ? sugestao.curiosidades.map(t => String(t).trim()).filter(Boolean)
       : []
     payload.galeria = galeriaDeTexto(sugestao.galeria)
+    payload.personagens = (sugestao.personagens || "").trim()
     payload.videos = videosDeTexto(sugestao.videos)
 
     // Rede de segurança: se por acaso não veio nenhuma equipe, reconstrói a
@@ -1356,6 +1362,7 @@ async function fazerUploadCapaNovo(arquivo) {
                   {renderEditorEquipe(equipeEdicao, setEquipeEdicao)}
                   {campoSugestao("Elenco de estreia", "elenco", true)}
                   {campoSugestao("Elenco adicional", "elencoAdicional", true)}
+                  <CampoPersonagens form={formSugestao} setForm={setFormSugestao} />
                   {renderEditorMusicos(musicosEdicao, setMusicosEdicao)}
                   {campoSugestao("Ano", "ano")}
                   {renderEditorTeatros(teatrosEdicao, setTeatrosEdicao, moverTeatroEdicao)}
@@ -1502,6 +1509,7 @@ async function fazerUploadCapaNovo(arquivo) {
           {editorEquipe}
           {campoNovo("Elenco de estreia", "elenco", true)}
           {campoNovo("Elenco adicional", "elencoAdicional", true)}
+          <CampoPersonagens form={formNovo} setForm={setFormNovo} />
           {editorMusicos}
           {campoNovo("Ano", "ano")}
           {renderEditorTeatros(teatrosNovo, setTeatrosNovo, moverTeatroNovo)}
