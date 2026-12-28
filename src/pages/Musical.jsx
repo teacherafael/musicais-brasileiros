@@ -570,6 +570,7 @@ async function fazerUploadCapa(arquivo) {
       titulo: musical.titulo || "", sinopse: musical.sinopse || "",
       elenco: musical.elenco || "", elencoAdicional: musical.elencoAdicional || "",
       personagens: musical.personagens || "",
+      fraseMuseu: musical.fraseMuseu || "",
       ano: musical.ano || "", teatro: musical.teatro || "",
       duracao: musical.duracao || 0, duracaoIntervalo: musical.duracaoIntervalo === true,
       capa: musical.capa || "", programaDigital: musical.programaDigital || "",
@@ -704,6 +705,7 @@ async function fazerUploadCapa(arquivo) {
       duracaoIntervalo: lerDuracao(formEdicao.duracao) > 0 && formEdicao.duracaoIntervalo === true,
       musicas: (formEdicao.musicas || "").trim(),
       personagens: (formEdicao.personagens || "").trim(),
+      fraseMuseu: (formEdicao.fraseMuseu || "").trim(),
       galeria: galeriaLimpa,
       videos: videosLimpos,
       direcao: planos.direcao,
@@ -1419,6 +1421,24 @@ if (!musical) return (
               + Adicionar curiosidade
             </button>
           </div>
+
+          {/* Frase do Museu: só aparece em musicais marcados como "No Museu" */}
+          {musical.museu === true && (
+            <div style={{ marginBottom: "20px", background: "#fafaf7", border: "1px solid #e8e8e4", borderRadius: "10px", padding: "16px" }}>
+              <label htmlFor="frase-museu" style={{ display: "block", fontSize: "15px", fontWeight: "600", color: "#1a1a1a", marginBottom: "4px" }}>
+                Frase do Museu
+              </label>
+              <p style={{ fontSize: "14px", color: "#666", marginTop: 0, marginBottom: "10px", lineHeight: 1.5 }}>
+                Aparece embaixo do cartaz na linha do tempo. O ideal é uma frase de até 130 caracteres. Depois de salvar, clique em "Atualizar índice da Home" no /admin.
+              </p>
+              <textarea id="frase-museu" value={formEdicao.fraseMuseu || ""} rows={3} maxLength={180}
+                onChange={e => setFormEdicao(prev => ({ ...prev, fraseMuseu: e.target.value }))}
+                style={{ width: "100%", boxSizing: "border-box", padding: "10px 14px", border: "1px solid #e8e8e4", borderRadius: "8px", fontFamily: "var(--fonte-corpo)", fontSize: "15px", outline: "none", resize: "vertical", lineHeight: 1.5, background: "#fff" }} />
+              <p style={{ fontSize: "14px", color: (formEdicao.fraseMuseu || "").length > 130 ? "#b04600" : "#888", margin: "4px 0 0" }}>
+                {(formEdicao.fraseMuseu || "").length} de 130
+              </p>
+            </div>
+          )}
 
           {formEdicao.capa && (
             <img src={otimizarImagem(formEdicao.capa, 160)} alt="Preview" style={{ width: "80px", height: "110px", objectFit: "cover", borderRadius: "6px", border: "1px solid #e8e8e4", marginBottom: "16px" }} />

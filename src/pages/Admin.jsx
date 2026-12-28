@@ -62,6 +62,7 @@ function montarItemIndice(id, m) {
     destaque: m.destaque === true,
     recomendadoMC: m.recomendadoMC === true,
     ...(m.museu === true ? { museu: true } : {}),
+    ...(m.museu === true && (m.fraseMuseu || "").trim() ? { fraseMuseu: m.fraseMuseu.trim() } : {}),
     ...(cartazParaIndice(m.temporadasCartaz).length > 0 ? { cartaz: cartazParaIndice(m.temporadasCartaz) } : {}),
     dataCriacao: m.dataCriacao?.seconds
       ? { seconds: m.dataCriacao.seconds }
