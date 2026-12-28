@@ -26,6 +26,7 @@ const ITENS = [
   { chave: "album", rotulo: "Álbum" },
   { chave: "videos", rotulo: "Vídeos" },
   { chave: "fotos", rotulo: "Fotos" },
+  { chave: "personagens", rotulo: "Personagens" },
 ]
 
 function normalizar(texto) {
@@ -48,6 +49,8 @@ function temConteudo(m, chave) {
       return String(m.linkAlbum || "").trim() !== ""
     case "videos":
       return Array.isArray(m.videos) && m.videos.some(v => v && (typeof v === "string" ? v.trim() : v.id))
+    case "personagens":
+      return String(m.personagens || "").trim() !== ""
     case "fotos":
       return Array.isArray(m.galeria) && m.galeria.some(f => f && (typeof f === "string" ? f.trim() : f.url))
     default:
@@ -218,7 +221,7 @@ export default function PainelPendencias() {
         <div style={{ flex: 1, minWidth: "220px" }}>
           <p style={{ fontSize: "14px", fontWeight: "700", margin: "0 0 2px" }}>Pendências de conteúdo</p>
           <p style={{ fontSize: "13px", color: "#666", margin: 0, lineHeight: "1.4" }}>
-            Musicais sem curiosidades, músicas, álbum, vídeos ou fotos. Fotos só contam para musicais até {ANO_CORTE_FOTOS}.
+            Musicais sem curiosidades, músicas, álbum, vídeos, fotos ou personagens. Fotos só contam para musicais até {ANO_CORTE_FOTOS}.
             O título abre em nova aba; depois de preencher, clique em Recarregar para atualizar a lista.
           </p>
         </div>
