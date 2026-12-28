@@ -68,6 +68,30 @@ function nomesDoItem(campos) {
   return [...dosCampos, ...daEquipe, ...dosMusicos].filter(Boolean)
 }
 
+// Lê uma parte do índice da Home. Se falhar, dá erro: melhor o crawler tentar
+// de novo depois do que receber uma contagem de musicais incompleta.
+async function lerParte(parte) {
+  const r = await fetch(
+    `https://firestore.googleapis.com/v1/projects/${PROJETO}/` +
+      `databases/(default)/documents/indices/${parte}`
+  )
+  if (!r.ok) throw new Error(`indices/${parte} respondeu ${r.status}`)
+  const campos = (await r.json()).fields || {}
+  const itens = arr(campos.itens)
+  if (itens.length === 0) throw new Error(`indices/${parte} veio sem itens`)
+  return { campos, itens }
+}
+
+// O índice pode estar dividido: indices/home, indices/home-2 etc.
+async function lerItensDoIndice() {
+  const primeira = await lerParte("home")
+  const partes = Number(primeira.campos.partes && primeira.campos.partes.integerValue) || 1
+  const extras = await Promise.all(
+    Array.from({ length: partes - 1 }, (_, i) => lerParte(`home-${i + 2}`))
+  )
+  return [primeira, ...extras].flatMap((p) => p.itens)
+}
+
 async function buscarEntidade(nome) {
   try {
     const id = normalizar(nome)
@@ -120,18 +144,10 @@ module.exports = async function handler(req, res) {
         .map(([alias]) => alias),
     ].map(normalizar)
 
-    const url =
-      `https://firestore.googleapis.com/v1/projects/${PROJETO}/` +
-      `databases/(default)/documents/indices/home`
-
-    const [resposta, entidade] = await Promise.all([
-      fetch(url).then((r) => r.json()),
+    const [itens, entidade] = await Promise.all([
+      lerItensDoIndice(),
       buscarEntidade(nome),
     ])
-
-    const itens = arr(
-      resposta.fields && resposta.fields.itens
-    )
 
     const encontrados = itens
       .map((item) => mapa(item))
@@ -233,6 +249,7 @@ module.exports = async function handler(req, res) {
 </body>
 </html>`)
   } catch (e) {
+    console.error("Erro em og-pessoa:", e)
     res.status(500).send("Erro")
   }
 }
