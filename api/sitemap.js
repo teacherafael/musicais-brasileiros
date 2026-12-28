@@ -1,11 +1,27 @@
 // api/sitemap.js — MCDb
-// Gera o sitemap.xml a partir do documento indices/home (1 leitura).
+// Gera o sitemap.xml a partir do indice da Home, que pode estar dividido em
+// partes: indices/home, indices/home-2 etc. (1 leitura por parte).
 // Roteado pelo vercel.json: /sitemap.xml -> /api/sitemap
 //
 // Nota: <changefreq> e <priority> foram removidos porque o Google os
 // ignora. A unica tag que ele usa de fato e <lastmod>.
 
 const BASE = "https://mcdb.musicalcast.com.br"
+
+const INDICES =
+  "https://firestore.googleapis.com/v1/projects/musicais-br-database/" +
+  "databases/(default)/documents/indices/"
+
+// Le uma parte do indice. Se falhar, da erro: melhor o Google tentar de novo
+// depois do que receber (e a Vercel guardar por 24h) um sitemap incompleto.
+async function lerParte(nome) {
+  const response = await fetch(INDICES + nome)
+  if (!response.ok) throw new Error(`indices/${nome} respondeu ${response.status}`)
+  const campos = (await response.json()).fields || {}
+  const itens = campos.itens && campos.itens.arrayValue && campos.itens.arrayValue.values
+  if (!itens || itens.length === 0) throw new Error(`indices/${nome} veio sem itens`)
+  return { campos, itens }
+}
 
 function escXml(s) {
   return String(s || "")
@@ -46,26 +62,18 @@ function url(loc, lastmod) {
 
 module.exports = async function handler(req, res) {
   try {
-    const endpoint =
-      "https://firestore.googleapis.com/v1/projects/musicais-br-database/" +
-      "databases/(default)/documents/indices/home"
-
-    const response = await fetch(endpoint)
-    const data = await response.json()
-
-    const itens =
-      (data.fields &&
-        data.fields.itens &&
-        data.fields.itens.arrayValue &&
-        data.fields.itens.arrayValue.values) ||
-      []
+    const primeira = await lerParte("home")
+    const partes = Number(primeira.campos.partes && primeira.campos.partes.integerValue) || 1
+    const extras = await Promise.all(
+      Array.from({ length: partes - 1 }, (_, i) => lerParte(`home-${i + 2}`))
+    )
+    const itens = [primeira, ...extras].flatMap((p) => p.itens)
 
     // Data em que o indice foi atualizado — serve de lastmod das
     // paginas agregadas (home, ranking).
     const atualizadoEm =
-      (data.fields &&
-        data.fields.atualizadoEm &&
-        String(data.fields.atualizadoEm.timestampValue || "").slice(0, 10)) ||
+      (primeira.campos.atualizadoEm &&
+        String(primeira.campos.atualizadoEm.timestampValue || "").slice(0, 10)) ||
       new Date().toISOString().slice(0, 10)
 
     const musicais = itens
@@ -86,6 +94,7 @@ module.exports = async function handler(req, res) {
     res.setHeader("Cache-Control", "public, s-maxage=86400")
     res.send(xml)
   } catch (e) {
+    console.error("Erro ao gerar sitemap:", e)
     res.status(500).send("Erro ao gerar sitemap")
   }
 }

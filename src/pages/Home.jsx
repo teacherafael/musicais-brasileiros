@@ -4,7 +4,7 @@ import { db, auth } from "../firebase"
 import { useNavigate, useSearchParams } from "react-router-dom"
 import { onAuthStateChanged } from "firebase/auth"
 import CardMusical from "../components/CardMusical"
-import { lerIndiceHome } from "../indiceHome"
+import { lerIndiceHome, lerIndiceLeve, lerLeveGuardado } from "../indiceHome"
 import { dataDeHojeSP, dataCurta, temporadaDoCarrossel, cartazParaIndice } from "../cartaz"
 
 const normalizar = (texto) => {
@@ -83,8 +83,10 @@ function CardSkeletonPequeno() {
 }
 
 function Home() {
-  const [musicais, setMusicais] = useState([])
-  const [destaques, setDestaques] = useState([])
+  // Cópia do índice leve guardada no aparelho: quem já visitou vê as capas na hora
+  const [guardado] = useState(lerLeveGuardado)
+  const [musicais, setMusicais] = useState(() => guardado ? guardado.itens : [])
+  const [destaques, setDestaques] = useState(() => guardado ? montarDestaques(guardado.itens) : [])
   const [cidadeCartaz, setCidadeCartaz] = useState("")
   const [searchParams, setSearchParams] = useSearchParams()
   const [buscaInput, setBuscaInput] = useState(searchParams.get("q") || "")
@@ -97,7 +99,11 @@ function Home() {
   const [queroVerSet, setQueroVerSet] = useState(new Set())
   const [jaViSet, setJaViSet] = useState(new Set())
   const [visiveis, setVisiveis] = useState(24)
-  const [carregando, setCarregando] = useState(true)
+  const [carregando, setCarregando] = useState(!guardado)
+  // Índice completo (elenco, equipe e músicos): só é baixado quando alguém vai buscar
+  const pedidoCompletoRef = useRef(null)
+  const completoProntoRef = useRef(false)
+  const [estadoCompleto, setEstadoCompleto] = useState("parado") // parado | baixando | pronto | falhou
   const navigate = useNavigate()
   const [toast, setToast] = useState(null)
 
@@ -203,29 +209,64 @@ function scrollDestaques(direcao) {
     setMusicaisNasListas(mapa)
   }
 
+  function aplicarLista(lista) {
+    setMusicais(lista)
+    setDestaques(montarDestaques(lista))
+    setCarregando(false)
+  }
+
+  // Baixa o índice completo uma vez só. Devolve true se deu certo.
+  const carregarCompleto = useCallback(() => {
+    if (pedidoCompletoRef.current) return pedidoCompletoRef.current
+    setEstadoCompleto("baixando")
+    pedidoCompletoRef.current = (async () => {
+      try {
+        const indice = await lerIndiceHome()
+        if (!indice) throw new Error("indices/home não encontrado")
+        completoProntoRef.current = true
+        aplicarLista(indice.itens.map(m => ({ ...m, dataCriacao: m.dataCriacao || null })))
+        setEstadoCompleto("pronto")
+        return true
+      } catch (e) {
+        console.error("Falha ao ler o índice completo:", e)
+        pedidoCompletoRef.current = null // permite tentar de novo
+        setEstadoCompleto("falhou")
+        return false
+      }
+    })()
+    return pedidoCompletoRef.current
+  }, [])
+
   useEffect(() => {
     async function buscarMusicais() {
       try {
-        const indice = await lerIndiceHome()
-        if (indice) {
-          const lista = indice.itens.map(m => ({ ...m, id: m.id, dataCriacao: m.dataCriacao || null }))
-          setMusicais(lista)
-          setDestaques(montarDestaques(lista))
-          setCarregando(false)
+        const leve = await lerIndiceLeve()
+        if (leve) {
+          const mudou = !guardado || guardado.geradoEm !== leve.geradoEm
+          if (mudou && !completoProntoRef.current) aplicarLista(leve.itens)
           return
         }
       } catch (e) {
-        console.error("Falha ao ler indices/home — caindo no scan completo da coleção:", e)
+        console.error("Falha ao ler o índice leve:", e)
+        if (guardado) return // segue com a cópia do aparelho
       }
+      // Sem índice leve: usa o completo e, em último caso, a coleção inteira
+      if (await carregarCompleto()) return
+      if (guardado) return
       const snapshot = await getDocs(collection(db, "musicais"))
       const lista = snapshot.docs.map(d => ({ id: d.id, ...d.data() }))
         .map(m => ({ ...m, cartaz: cartazParaIndice(m.temporadasCartaz) }))
-      setMusicais(lista)
-      setDestaques(montarDestaques(lista))
-      setCarregando(false)
+      completoProntoRef.current = true
+      aplicarLista(lista)
+      setEstadoCompleto("pronto")
     }
     buscarMusicais()
   }, [])
+
+  // Começou a buscar (ou abriu um link com busca): traz elenco, equipe e músicos
+  useEffect(() => {
+    if (buscaInput.trim() || soPessoas) carregarCompleto()
+  }, [buscaInput, soPessoas])
 
   useEffect(() => { atualizarBotoes(); atualizarBotoesDestaques() }, [musicais])
 
@@ -433,6 +474,7 @@ function scrollDestaques(direcao) {
 
   const musicaisVisiveis = musicaisFiltrados.slice(0, visiveis)
   const temMais = visiveis < musicaisFiltrados.length
+  const buscandoPessoas = !carregando && busca.trim() !== "" && estadoCompleto === "baixando"
 
   const cardProps = { usuario, jaViSet, queroVerSet, listas, musicaisNasListas, onToggleJaVi: handleToggleJaVi, onToggleQueroVer: handleToggleQueroVer, onAbrirDropdown: handleAbrirDropdown, onToggleNaLista: handleToggleNaLista, onCriarLista: handleCriarLista }
 
@@ -445,7 +487,9 @@ function scrollDestaques(direcao) {
       )}
       <p className="section-label">Musical Cast Database</p>
       <div style={{ display: "flex", alignItems: "baseline", gap: "12px", margin: "8px 0 4px" }}>
-        <span style={{ fontFamily: "var(--fonte-titulo)", fontSize: "64px", fontWeight: "700", color: "#F5C518", lineHeight: "1" }}>{musicais.length}</span>
+        <span style={{ fontFamily: "var(--fonte-titulo)", fontSize: "64px", fontWeight: "700", color: "#F5C518", lineHeight: "1" }}>{carregando
+          ? <span aria-label="Carregando" style={{ display: "inline-block", width: "96px", height: "50px", borderRadius: "8px", background: "linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%)", backgroundSize: "200% 100%", animation: "shimmer 1.2s infinite" }} />
+          : musicais.length}</span>
         <h1 style={{ fontFamily: "var(--fonte-titulo)", fontSize: "28px", fontWeight: "700", margin: 0, lineHeight: "1.2", color: "var(--cor-titulo)" }}>musicais brasileiros<br />catalogados</h1>
       </div>
       <p style={{ fontSize: "15px", color: "#888", marginTop: "8px", marginBottom: "16px" }}>O maior arquivo digital do teatro musical brasileiro.</p>
@@ -504,7 +548,7 @@ function scrollDestaques(direcao) {
       <hr className="divider" />
 
       <div style={{ display: "flex", gap: "12px", margin: "24px 0", flexWrap: "wrap" }}>
-        <input type="text" placeholder="Buscar musical ou pessoa..." value={buscaInput} onChange={e => setBuscaInput(e.target.value)}
+        <input type="text" placeholder="Buscar musical ou pessoa..." value={buscaInput} onChange={e => setBuscaInput(e.target.value)} onFocus={carregarCompleto}
           style={{ flex: 1, minWidth: "200px", padding: "12px 16px", border: "1px solid #e8e8e4", borderRadius: "8px", fontFamily: "var(--fonte-corpo)", fontSize: "15px", outline: "none" }} />
         <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
           <label style={{ fontSize: "11px", fontWeight: "500", color: "#888", textTransform: "uppercase", letterSpacing: "1px" }}>Organizar por</label>
@@ -536,6 +580,10 @@ function scrollDestaques(direcao) {
         )}
       </div>
 
+      {buscandoPessoas && (
+        <p style={{ fontSize: "15px", color: "#666", margin: "0 0 24px" }}>Buscando também no elenco e na equipe...</p>
+      )}
+
       {pessoasSugeridas.length > 0 && (
         <div style={{ marginBottom: "24px" }}>
           <p style={{ fontSize: "14px", fontWeight: "600", color: "#888", textTransform: "uppercase", letterSpacing: "1.5px", marginBottom: "12px" }}>Pessoas</p>
@@ -563,7 +611,7 @@ function scrollDestaques(direcao) {
               </div>
             </div>
           ))
-        ) : musicaisVisiveis.length === 0 ? (
+        ) : musicaisVisiveis.length === 0 && buscandoPessoas ? null : musicaisVisiveis.length === 0 ? (
           <div style={{ gridColumn: "1 / -1", padding: "40px 0", textAlign: "center" }}>
             <p style={{ fontSize: "32px", marginBottom: "8px" }}>🎭</p>
             <p style={{ fontSize: "16px", fontWeight: "600", marginBottom: "4px" }}>

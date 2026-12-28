@@ -7,7 +7,7 @@ import { ADMINS, ehDonoDoJogo } from "../admins"
 import EnviarComunicado from "../components/EnviarComunicado"
 import PainelPendencias from "../components/PainelPendencias"
 import AdminProdutor from "../components/AdminProdutor"
-import { lerIndiceHome } from "../indiceHome"
+import { lerIndiceHome, montarIndiceLeve } from "../indiceHome"
 import { cartazParaIndice, limparTemporadas, dataDeHojeSP } from "../cartaz"
 import EditorTemporadas from "../components/EditorTemporadas"
 import PainelTeatros from "../components/PainelTeatros"
@@ -138,9 +138,12 @@ async function gerarIndiceHome() {
   for (let n = partes.length + 1; n <= partesAnteriores; n++) {
     lote.delete(doc(db, "indices", `home-${n}`))
   }
+  // Versão leve, a única que a Home baixa ao abrir
+  const leve = montarIndiceLeve(itens, agora)
+  lote.set(doc(db, "indices", "home-leve"), leve)
   await lote.commit()
 
-  console.log(`Índice da Home: ${itens.length} musicais em ${partes.length} parte(s)`)
+  console.log(`Índice da Home: ${itens.length} musicais em ${partes.length} parte(s); índice leve com ${Math.round(tamanhoFirestore(leve) / 1024)} KB`)
   return itens.length
 }
 
