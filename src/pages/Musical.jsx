@@ -1702,7 +1702,7 @@ if (!musical) return (
           {musical.sinopse && (
             <div style={{ marginBottom: "24px" }}>
               <p style={{ fontFamily: "var(--fonte-titulo)", fontSize: "21px", fontWeight: "500", color: "var(--cor-titulo)", lineHeight: 1.3, marginBottom: "8px" }}>Sinopse</p>
-              <p className="sinopse" style={{ marginBottom: 0 }}>{musical.sinopse}</p>
+              <p className="sinopse" style={{ fontSize: "16px", marginBottom: 0 }}>{musical.sinopse}</p>
             </div>
           )}
 
@@ -1795,7 +1795,7 @@ if (!musical) return (
               <p style={{ fontFamily: "var(--fonte-titulo)", fontSize: "21px", fontWeight: "500", color: "var(--cor-titulo)", lineHeight: 1.3, marginBottom: "10px" }}>Curiosidades</p>
               <ul style={{ listStyle: "disc", paddingLeft: "20px", margin: 0, display: "flex", flexDirection: "column", gap: "8px" }}>
                 {musical.curiosidades.filter(Boolean).map((c, i) => (
-                  <li key={i} style={{ fontSize: "14px", color: "#444", lineHeight: 1.5 }}>{c}</li>
+                  <li key={i} style={{ fontSize: "16px", color: "#444", lineHeight: 1.5 }}>{c}</li>
                 ))}
               </ul>
             </div>
