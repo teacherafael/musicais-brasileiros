@@ -53,6 +53,15 @@ async function salvarUsuario(user) {
   }
 }
 
+// Links do cabeçalho para quem não está logado
+const LINKS_VISITANTE = [
+  ["/comunidade", "Comunidade"],
+  ["/destaques", "Destaques"],
+  ["/ranking", "Top 20"],
+  ["/museu", "Museu"],
+  ["/teatros", "Teatros"],
+]
+
 function Header() {
   const [usuario, setUsuario] = useState(null)
   const [fotoCustom, setFotoCustom] = useState("")
@@ -226,6 +235,15 @@ function Header() {
 
   const sair = () => signOut(auth)
 
+  // Outras páginas (ex.: Comunidade) pedem o login com o aviso "mcdb:entrar"
+  const entrarRef = useRef(entrar)
+  useEffect(() => { entrarRef.current = entrar })
+  useEffect(() => {
+    const aoPedir = () => entrarRef.current()
+    window.addEventListener("mcdb:entrar", aoPedir)
+    return () => window.removeEventListener("mcdb:entrar", aoPedir)
+  }, [])
+
   // Estilo compartilhado dos itens do menu da conta
   const itemMenu = {
     display: "block",
@@ -290,32 +308,56 @@ function Header() {
 </Link>
 
         <div className="header-right">
+          {/* Visitante: links soltos na tela larga, MENU na tela estreita */}
           {!usuario && (
             <>
-              <Link
-                to="/destaques"
-                style={{ fontSize: "14px", color: "#aaa", textDecoration: "none" }}
-              >
-                Destaques
-              </Link>
-              <Link
-                to="/ranking"
-                style={{ fontSize: "14px", color: "#aaa", textDecoration: "none" }}
-              >
-                Top 20
-              </Link>
-              <Link
-                to="/museu"
-                style={{ fontSize: "14px", color: "#aaa", textDecoration: "none" }}
-              >
-                Museu
-              </Link>
-              <Link
-                to="/teatros"
-                style={{ fontSize: "14px", color: "#aaa", textDecoration: "none" }}
-              >
-                Teatros
-              </Link>
+              <style>{`
+                .visitante-links { display: flex; align-items: center; gap: 12px; }
+                .visitante-menu { display: none; position: relative; }
+                @media (max-width: 900px) {
+                  .visitante-links { display: none; }
+                  .visitante-menu { display: block; }
+                }
+              `}</style>
+              <div className="visitante-links">
+                {LINKS_VISITANTE.map(([caminho, nome]) => (
+                  <Link key={caminho} to={caminho} style={{ fontSize: "14px", color: "#aaa", textDecoration: "none" }}>
+                    {nome}
+                  </Link>
+                ))}
+              </div>
+              <div ref={menuRef} className="visitante-menu">
+                <button
+                  onClick={() => setMenuAberto(prev => !prev)}
+                  title="Menu"
+                  aria-expanded={menuAberto}
+                  aria-haspopup="true"
+                  style={{ background: "none", border: "none", cursor: "pointer", padding: "10px 6px", display: "flex", alignItems: "center", fontFamily: "var(--fonte-corpo)", fontSize: "14px", color: "#F5C518", fontWeight: 700 }}
+                >
+                  MENU
+                  <span aria-hidden="true" style={{ fontSize: "11px", marginLeft: "5px", lineHeight: 1 }}>▾</span>
+                </button>
+                {menuAberto && (
+                  <div style={{
+                    position: "absolute",
+                    top: "calc(100% + 10px)",
+                    right: 0,
+                    width: "200px",
+                    background: "#fff",
+                    border: "1px solid #e8e8e4",
+                    borderRadius: "10px",
+                    boxShadow: "0 8px 24px rgba(0,0,0,0.12)",
+                    zIndex: 999,
+                    overflow: "hidden",
+                  }}>
+                    {[["/", "Início"], ...LINKS_VISITANTE, ["/sobre", "Sobre"]].map(([caminho, nome]) => (
+                      <Link key={caminho} to={caminho} onClick={() => setMenuAberto(false)} style={itemMenu}>
+                        {nome}
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
             </>
           )}
 
