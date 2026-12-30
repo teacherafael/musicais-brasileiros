@@ -850,6 +850,15 @@ async function toggleVerificado() {
       const dadosVisoes = await respVisoes.json().catch(() => null)
       if (!respVisoes.ok || !dadosVisoes?.ok) throw new Error("falha ao apagar as visões da plateia")
 
+      // Ranking do jogo Corrente dos Musicais: também só o servidor pode apagar.
+      const respCorrente = await fetch("/api/corrente", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ acao: "apagarMinhas" }),
+      })
+      const dadosCorrente = await respCorrente.json().catch(() => null)
+      if (!respCorrente.ok || !dadosCorrente?.ok) throw new Error("falha ao apagar o ranking do jogo")
+
       // 0. Apaga as impressões. Também sem try/catch próprio: se falhar,
       // a exclusão para aqui em vez de deixar textos da pessoa no banco.
       const impSnap = await getDocs(query(collection(db, "impressoes"), where("userId", "==", userId)))
@@ -1398,7 +1407,7 @@ async function toggleVerificado() {
           <div style={{ marginTop: "32px", paddingTop: "20px", borderTop: "1px solid #eee" }}>
             <p style={{ fontSize: "16px", fontWeight: 700, color: "#cc0000", margin: "0 0 6px" }}>Excluir minha conta</p>
             <p style={{ fontSize: "14px", color: "#666", margin: "0 0 14px", lineHeight: 1.5 }}>
-              Deletar sua conta apaga permanentemente suas avaliações, impressões, fotos da visão da plateia, listas ("já vi", "quero ver", top 5), conexões de seguir e mensagens. Essa ação não pode ser desfeita.
+              Deletar sua conta apaga permanentemente suas avaliações, impressões, fotos da visão da plateia, participação no ranking do jogo, listas ("já vi", "quero ver", top 5), conexões de seguir e mensagens. Essa ação não pode ser desfeita.
             </p>
             <button onClick={deletarPropriaConta} disabled={processandoConta}
               style={{ background: "transparent", color: "#cc0000", border: "1px solid #cc0000", borderRadius: "8px", padding: "10px 20px", fontFamily: "var(--fonte-corpo)", fontSize: "15px", fontWeight: 600, cursor: processandoConta ? "not-allowed" : "pointer", opacity: processandoConta ? 0.6 : 1 }}>

@@ -168,3 +168,26 @@ export function criarMotor({ artistas, musicais }, sorte = Math.random) {
   const inicio = () => ({ t: "m", i: Math.floor(sorte() * Math.min(40, musicais.length)) })
   return { artistas, musicais, parecidos, pergunta, inicio }
 }
+
+// Usada pelo servidor (api/corrente.js) antes de gravar no ranking.
+// elos = [id do musical, nome do artista, id do musical, ...]
+// Devolve o total de acertos, ou null se a corrente nao existir de verdade.
+export function conferirCorrente(elos, itens, aliases = {}) {
+  if (!Array.isArray(elos) || elos.length < 2 || elos.length > 400) return null
+  if (elos.some((e) => typeof e !== "string" || !e || e.length > 200)) return null
+  const oficial = new Map(Object.entries(aliases).map(([antigo, atual]) => [normalizar(antigo), normalizar(atual)]))
+  const chave = (nome) => oficial.get(normalizar(nome)) || normalizar(nome)
+  const chaves = elos.map((e, i) => (i % 2 ? chave(e) : e))
+  const musicais = chaves.filter((_, i) => i % 2 === 0), artistas = chaves.filter((_, i) => i % 2 === 1)
+  if (new Set(musicais).size !== musicais.length || new Set(artistas).size !== artistas.length) return null
+  const usados = new Set(musicais), elencos = new Map()
+  itens.forEach((m) => {
+    if (usados.has(m.id)) elencos.set(m.id, new Set([...separarNomes(m.elenco), ...separarNomes(m.elencoAdicional)].map(chave)))
+  })
+  // Cada artista precisa estar no elenco do musical de antes e no do musical de depois
+  for (let i = 1; i < chaves.length; i++) {
+    const [musical, artista] = i % 2 ? [chaves[i - 1], chaves[i]] : [chaves[i], chaves[i - 1]]
+    if (!elencos.get(musical)?.has(artista)) return null
+  }
+  return chaves.length - 1
+}

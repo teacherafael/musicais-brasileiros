@@ -60,6 +60,7 @@ const LINKS_VISITANTE = [
   ["/ranking", "Top 20"],
   ["/museu", "Museu"],
   ["/teatros", "Teatros"],
+  ["/corrente", "Jogo"],
 ]
 
 function Header() {
@@ -571,6 +572,9 @@ function Header() {
                   </Link>
                   <Link to="/teatros" onClick={() => setMenuAberto(false)} style={itemMenu}>
                     Teatros
+                  </Link>
+                  <Link to="/corrente" onClick={() => setMenuAberto(false)} style={itemMenu}>
+                    Jogo
                   </Link>
                   <Link to="/sobre" onClick={() => setMenuAberto(false)} style={itemMenu}>
                     Sobre

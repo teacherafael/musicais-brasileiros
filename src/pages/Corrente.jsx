@@ -1,13 +1,20 @@
 // src/pages/Corrente.jsx
 // Jogo Corrente dos Musicais: musical > artista > musical, ate o primeiro erro.
-// Leitura: so o indice da Home. Nao grava nada no banco; o recorde fica no aparelho.
+// Joga sem login, com uma leitura (o indice da Home); o recorde fica no aparelho.
+// O login so e pedido para entrar no ranking do mes, que quem grava e a /api/corrente.
 // As regras (quem entra, como as opcoes sao sorteadas) estao em src/jogo/motorCorrente.js.
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { Link } from "react-router-dom"
+import { onAuthStateChanged } from "firebase/auth"
+import { auth } from "../firebase"
 import { lerIndiceHome } from "../indiceHome"
 import ALIASES from "../aliases.json"
 import { criarMotor, prepararDados } from "../jogo/motorCorrente"
+import {
+  MINIMO_RANKING, chamarRanking, dentroDeApp, gravarRecusa, guardarEspera, lerEspera,
+  lerMinhaMarca, lerPosicao, lerRanking, lerRecusa, limparEspera, nomeDoMes,
+} from "../jogo/rankingCorrente"
 
 const TEMPO = 20 // segundos por pergunta, a partir da segunda
 const CHAVE_RECORDE = "corrente-mcdb-recorde"
@@ -78,6 +85,51 @@ function Contagem({ total }) {
   return <b>{n}</b>
 }
 
+function Avatar({ nome, foto }) {
+  const [falhou, setFalhou] = useState(false)
+  return foto && !falhou
+    ? <img src={foto} alt="" referrerPolicy="no-referrer" onError={() => setFalhou(true)} />
+    : <span aria-hidden="true">{(nome || "?").charAt(0).toUpperCase()}</span>
+}
+
+function Ranking({ usuario, marca, aoSair }) {
+  const [lista, setLista] = useState(null)
+  const [posicao, setPosicao] = useState(0)
+  const [falha, setFalha] = useState(false)
+  const caixa = useRef(null)
+  const uid = usuario?.uid
+  useEffect(() => { caixa.current.scrollIntoView({ block: "start" }) }, [])
+  useEffect(() => {
+    let ativo = true
+    lerRanking().then(async (l) => {
+      const p = marca && !l.some((x) => x.uid === uid) ? await lerPosicao(marca) : 0
+      if (ativo) { setLista(l); setPosicao(p); setFalha(false) }
+    }).catch((e) => { console.error("Ranking da Corrente:", e); if (ativo) setFalha(true) })
+    return () => { ativo = false }
+  }, [uid, marca])
+  return (
+    <div className="cr-ranking" ref={caixa}>
+      <h2>Ranking de {nomeDoMes()}</h2>
+      {falha ? <p>Não consegui carregar o ranking agora.</p>
+        : !lista ? <p>Carregando o ranking...</p>
+        : lista.length === 0 ? <p>Ninguém entrou neste mês ainda. O primeiro lugar está vago.</p>
+        : (
+          <ol>
+            {lista.map((l, i) => (
+              <li key={l.uid} className={l.uid === uid ? "eu" : ""}>
+                <b>{i + 1}</b>
+                <Link to={`/perfil/${l.uid}`} target="_blank"><Avatar nome={l.nome} foto={l.foto} /><em>{l.nome}</em></Link>
+                <b>{l.pontos}</b>
+              </li>
+            ))}
+          </ol>
+        )}
+      {posicao > 0 && <p>Você está em {posicao}º lugar, com {marca} acertos.</p>}
+      {marca > 0 && <button className="cr-discreto" onClick={aoSair}>Sair do ranking</button>}
+    </div>
+  )
+}
+
 const meio = (r) => [r.left + r.width / 2, r.top + r.height / 2]
 function rumo(de, para) {
   const a = meio(de), b = meio(para)
@@ -101,12 +153,22 @@ function Corrente() {
   const [jogo, setJogo] = useState(null)
   const [recorde, setRecorde] = useState(lerRecorde)
   const [copiado, setCopiado] = useState("")
+  // Ranking: marca = meus acertos registrados neste mes (null enquanto confere)
+  const [usuario, setUsuario] = useState(null)
+  const [marca, setMarca] = useState(0)
+  const [recusa, setRecusa] = useState(lerRecusa)
+  const [enviando, setEnviando] = useState(false)
+  const [erroRanking, setErroRanking] = useState("")
+  const [verRanking, setVerRanking] = useState(false)
+  const querEntrar = useRef(false) // clicou em "Entrar no ranking" e esta fazendo login
   const raiz = useRef(null), nomeRef = useRef(null), capaRef = useRef(null), trilhaRef = useRef(null), opcoesRef = useRef(null), placarRef = useRef(null)
   const salto = useRef(null)
 
   const comecar = useCallback((m) => {
     const corrente = [m.inicio()]
-    setCopiado("")
+    querEntrar.current = false
+    limparEspera()
+    setCopiado(""); setErroRanking(""); setVerRanking(false)
     setJogo({ corrente, atual: m.pergunta(corrente), fase: "perguntando", escolha: null, erro: null, prazo: 0, novo: false })
   }, [])
 
@@ -123,7 +185,14 @@ function Corrente() {
       const m = criarMotor(prepararDados(indice?.itens || [], ALIASES))
       if (m.musicais.length < 10) throw new Error("Indice sem musicais suficientes para o jogo")
       setMotor(m)
-      comecar(m)
+      // Voltou do login do Google com uma corrente esperando: reabre a tela final
+      const corrente = lerEspera()?.map((e, k) => (k % 2
+        ? { t: "a", i: m.artistas.indexOf(e) }
+        : { t: "m", i: m.musicais.findIndex((x) => x.id === e) }))
+      if (corrente?.length && corrente.every((e) => e.i >= 0)) {
+        querEntrar.current = true
+        setJogo({ corrente, atual: null, fase: "fim", escolha: null, erro: { texto: "" }, prazo: 0, novo: false })
+      } else comecar(m)
     }).catch((e) => { console.error("Corrente:", e); if (ativo) setFalha(true) })
     return () => { ativo = false }
   }, [comecar, tentativa])
@@ -134,6 +203,56 @@ function Corrente() {
     setJogo({ ...j, fase: "fim", novo })
     window.scrollTo(0, 0)
   }, [recorde])
+
+  useEffect(() => onAuthStateChanged(auth, (u) => {
+    setUsuario(u)
+    setMarca(u ? null : 0)
+    if (u) lerMinhaMarca(u.uid).then(setMarca).catch((e) => { console.error("Ranking da Corrente:", e); setMarca(0) })
+  }), [])
+
+  const elosDoJogo = useCallback(
+    () => jogo.corrente.map((e) => (e.t === "m" ? motor.musicais[e.i].id : motor.artistas[e.i])),
+    [jogo, motor],
+  )
+
+  const registrar = useCallback(async () => {
+    querEntrar.current = false
+    setEnviando(true); setErroRanking("")
+    try {
+      const { pontos } = await chamarRanking(usuario, { acao: "registrar", elos: elosDoJogo() })
+      limparEspera()
+      setMarca(pontos)
+      setVerRanking(true)
+    } catch (e) { setErroRanking(e.message) }
+    setEnviando(false)
+  }, [usuario, elosDoJogo])
+
+  // Terminou o login pedido pelo convite: registra sem a pessoa precisar clicar de novo
+  useEffect(() => {
+    if (usuario && motor && jogo?.fase === "fim" && querEntrar.current) registrar()
+  }, [usuario, motor, jogo, registrar])
+
+  function entrarNoRanking() {
+    if (usuario) { registrar(); return }
+    querEntrar.current = true
+    guardarEspera(elosDoJogo())
+    window.dispatchEvent(new Event("mcdb:entrar")) // o Header.jsx abre o login do Google
+  }
+
+  function naoConvidarAte(n) {
+    querEntrar.current = false
+    limparEspera()
+    setRecusa(n); gravarRecusa(n); setErroRanking("")
+  }
+
+  async function sairDoRanking() {
+    if (!window.confirm("Sair do ranking? Seu nome e sua marca deixam de aparecer.")) return
+    try {
+      await chamarRanking(usuario, { acao: "apagarMinhas" })
+      naoConvidarAte(Math.max(recusa, marca || 0, jogo.corrente.length - 1))
+      setMarca(0)
+    } catch (e) { setErroRanking(e.message) }
+  }
 
   // Depois de um acerto: mostra a resposta por um instante e segue para a proxima pergunta
   useEffect(() => {
@@ -237,6 +356,7 @@ function Corrente() {
 
   const { corrente, atual, fase, escolha, erro, prazo, novo } = jogo
   const acertos = corrente.length - 1 + (fase === "acertou" ? 1 : 0)
+  const convidar = fase === "fim" && marca !== null && acertos >= MINIMO_RANKING && acertos > marca && acertos > recusa
   const elo = corrente.at(-1)
   const musical = elo.t === "m" ? motor.musicais[elo.i] : null
   const [principal, ...sub] = musical ? musical.titulo.split(/ [-–] /) : [motor.artistas[elo.i]]
@@ -301,11 +421,30 @@ function Corrente() {
               <h2>{!erro ? "Você fechou a corrente!" : acertos === 0 ? "A corrente nem começou" : `${acertosTexto(acertos)} nesta corrente`}</h2>
               <p>{novo ? "É o seu novo recorde." : recorde ? `Seu recorde é ${recorde}.` : ""}</p>
             </div>
+            {convidar && (
+              <div className="cr-convite">
+                <h2>{marca ? `Quer atualizar sua marca no ranking para ${acertos} acertos?` : `Você fez ${acertos} acertos. Quer entrar no ranking?`}</h2>
+                {!usuario && dentroDeApp() ? (
+                  <p>O Google não deixa fazer login por dentro deste aplicativo. Para entrar no ranking, abra o jogo no seu navegador.</p>
+                ) : (
+                  <>
+                    {!marca && <p>Seu nome e sua foto aparecem para todos.{usuario ? "" : " Você entra com a sua conta Google."} Dá para sair quando quiser.</p>}
+                    <button className="cr-entrar" disabled={enviando} onClick={entrarNoRanking}>
+                      {enviando ? "Registrando..." : marca ? "Atualizar minha marca" : "Entrar no ranking"}
+                    </button>
+                  </>
+                )}
+                <button className="cr-discreto" disabled={enviando} onClick={() => naoConvidarAte(acertos)}>Agora não</button>
+              </div>
+            )}
+            {erroRanking && <p className="cr-aviso" role="alert">{erroRanking}</p>}
             <button className="cr-principal" onClick={() => { comecar(motor); window.scrollTo(0, 0) }}>Jogar de novo</button>
             <div className="cr-outros">
+              {!verRanking && <button onClick={() => setVerRanking(true)}>Ver ranking do mês</button>}
               <button onClick={copiar}>{copiado || "Copiar resultado"}</button>
               {erro?.musical && <a href={`/musical/${erro.musical}`} target="_blank" rel="noopener">Acho que eu acertei: ver o elenco</a>}
             </div>
+            {verRanking && <Ranking usuario={usuario} marca={marca || 0} aoSair={sairDoRanking} />}
             {/* Cada linha: um cartaz e, do outro lado, o artista que leva ao proximo */}
             <ol className="cr-lista">
               {corrente.filter((e) => e.t === "m").map((e, k) => {
@@ -396,6 +535,21 @@ main.cr ~ footer { margin-top: 0 !important; }
 .cr-total p { margin-top: 8px; }
 .cr-outros { display: grid; gap: 10px; }
 .cr-outros > * { display: grid; place-items: center; background: none; color: #fff !important; border: 2px solid #fff !important; border-radius: 8px; min-height: 48px; font-size: 18px; font-weight: 600; padding: 10px 16px; text-align: center; }
+.cr-convite { background: var(--placa); color: var(--tinta); border-radius: 8px; padding: 20px 18px; display: grid; gap: 12px; text-align: center; }
+.cr-convite h2 { font-size: 27px; color: var(--tinta); }
+.cr-entrar { background: #a5142a; color: #fff; border-radius: 8px; font-weight: 700; font-size: 20px; }
+.cr-discreto { background: none; color: inherit; font-size: 18px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+.cr-ranking { display: grid; gap: 12px; scroll-margin-top: 90px; }
+.cr-ranking h2 { font-size: 32px; }
+.cr-ranking ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.cr-ranking li { display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 10px; background: var(--escuro); border-radius: 8px; padding: 8px 16px; }
+.cr-ranking li b { font: 400 24px/1.2 Anton, Impact, sans-serif; color: var(--luz); }
+.cr-ranking li a { display: flex; align-items: center; gap: 12px; font-size: 19px; font-weight: 600; line-height: 1.2; }
+.cr-ranking li em { font-style: normal; overflow-wrap: anywhere; }
+.cr-ranking li a > img, .cr-ranking li a > span { flex: none; width: 38px; height: 38px; border-radius: 50%; object-fit: cover; }
+.cr-ranking li a > span { display: grid; place-items: center; background: var(--placa); color: var(--tinta); font-weight: 700; }
+.cr-ranking li.eu { background: var(--luz); color: var(--tinta); }
+.cr-ranking li.eu b { color: inherit; }
 .cr-lista { --alto: 176px; list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 26px; }
 .cr-lista li { display: grid; grid-template-columns: 1fr 1fr; position: relative; animation: cr-sobe .35s ease-out backwards; }
 .cr-musical { display: grid; justify-items: center; align-content: start; gap: 8px; text-align: center; font-weight: 600; font-size: 17px; line-height: 1.25; z-index: 1; }

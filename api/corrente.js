@@ -1,0 +1,111 @@
+// api/corrente.js
+// Ranking mensal do jogo Corrente dos Musicais.
+//
+// Só o servidor grava em correnteRanking/{mes}/participantes/{uid}. Antes de gravar,
+// confere se a corrente enviada existe mesmo nos elencos do MCDb.
+// Uma função só, com "acao" no corpo, para poupar o limite de 12 funções da Vercel.
+//
+// Variável de ambiente usada (já existe na Vercel): FIREBASE_SERVICE_ACCOUNT
+
+const { FieldValue } = require("firebase-admin/firestore");
+const { db, auth } = require("./_firebaseAdmin");
+const ALIASES = require("../src/aliases.json");
+
+const MINIMO = 6; // mesmo valor de src/jogo/rankingCorrente.js
+
+function erro(res, status, mensagem) {
+  return res.status(status).json({ erro: mensagem });
+}
+
+// Confere o token do Google enviado pelo navegador. Devolve { uid, ... } ou null.
+async function lerUsuario(req) {
+  const cabecalho = req.headers.authorization || "";
+  const token = cabecalho.startsWith("Bearer ") ? cabecalho.slice(7) : "";
+  if (!token) return null;
+  try {
+    return await auth().verifyIdToken(token);
+  } catch {
+    return null;
+  }
+}
+
+// Mês no horário de Brasília, ex.: "2026-12"
+function mesAtual() {
+  const partes = new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit" }).formatToParts(new Date());
+  const valor = (tipo) => partes.find((p) => p.type === tipo).value;
+  return `${valor("year")}-${valor("month")}`;
+}
+
+// Mesma leitura do src/indiceHome.js: o índice pode estar dividido em partes.
+async function lerItensDoIndice() {
+  const indices = db().collection("indices");
+  const primeira = await indices.doc("home").get();
+  if (!primeira.exists) throw new Error("indices/home não encontrado");
+  const { itens = [], partes = 1 } = primeira.data();
+  const outras = await Promise.all(
+    Array.from({ length: Math.max(0, partes - 1) }, (_, i) => indices.doc(`home-${i + 2}`).get())
+  );
+  return itens.concat(...outras.map((s) => (s.exists ? s.data().itens || [] : [])));
+}
+
+async function registrar(usuario, corpo, res) {
+  const { conferirCorrente } = await import("../src/jogo/motorCorrente.js");
+  const pontos = conferirCorrente(corpo.elos, await lerItensDoIndice(), ALIASES);
+  if (pontos === null) return erro(res, 400, "Não conseguimos conferir essa corrente. Atualize a página e jogue de novo.");
+  if (pontos < MINIMO) return erro(res, 400, `O ranking começa em ${MINIMO} acertos.`);
+
+  const usuarioSnap = await db().collection("usuarios").doc(usuario.uid).get();
+  const dados = usuarioSnap.exists ? usuarioSnap.data() : {};
+  if (dados.banido === true) return erro(res, 403, "Esta conta não pode participar do ranking.");
+
+  const ref = db().collection("correnteRanking").doc(mesAtual()).collection("participantes").doc(usuario.uid);
+  const melhor = await db().runTransaction(async (t) => {
+    const atual = await t.get(ref);
+    const anterior = atual.exists ? atual.get("pontos") || 0 : 0;
+    if (pontos <= anterior) return anterior;
+    t.set(ref, {
+      pontos,
+      nome: dados.nomeCustom || dados.nome || usuario.name || "Anônimo",
+      foto: dados.fotoCustom || dados.foto || usuario.picture || "",
+      em: FieldValue.serverTimestamp(),
+    });
+    return pontos;
+  });
+  return res.status(200).json({ ok: true, pontos: melhor });
+}
+
+// Sai do ranking em todos os meses. Usada também na exclusão de conta (LGPD).
+async function apagarMinhas(usuario, res) {
+  // listDocuments() traz os meses mesmo sem documento próprio (só com a subcoleção)
+  const meses = await db().collection("correnteRanking").listDocuments();
+  await Promise.all(meses.map((m) => m.collection("participantes").doc(usuario.uid).delete()));
+  return res.status(200).json({ ok: true });
+}
+
+module.exports = async (req, res) => {
+  if (req.method !== "POST") return erro(res, 405, "Use POST.");
+
+  const usuario = await lerUsuario(req);
+  if (!usuario) return erro(res, 401, "Entre com a sua conta para continuar.");
+
+  let corpo;
+  try {
+    corpo = typeof req.body === "string" ? JSON.parse(req.body) : (req.body || {});
+  } catch {
+    return erro(res, 400, "Pedido inválido.");
+  }
+
+  try {
+    switch (corpo.acao) {
+      case "registrar":
+        return await registrar(usuario, corpo, res);
+      case "apagarMinhas":
+        return await apagarMinhas(usuario, res);
+      default:
+        return erro(res, 400, "Ação desconhecida.");
+    }
+  } catch (e) {
+    console.error("api/corrente:", e);
+    return erro(res, 500, "Algo deu errado no servidor. Tente de novo.");
+  }
+};
