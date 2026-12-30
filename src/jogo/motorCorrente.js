@@ -1,0 +1,170 @@
+// src/jogo/motorCorrente.js
+// Regras do jogo Corrente dos Musicais. Nao le o banco e nao desenha nada:
+// recebe os itens do indice da Home e devolve as perguntas.
+
+const QUANTOS = 150      // quantos musicais entram, dos mais vistos para os menos vistos
+const FORA_DO_JOGO = []  // ids de musicais que nao devem entrar, ex.: ["donatello"]
+
+const normalizar = (texto) =>
+  String(texto || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[´`’‘]/g, "'").replace(/\s+/g, " ").trim()
+
+// Mais solta que a normalizar(): so para comparar nomes parecidos
+const soLetras = (texto) => normalizar(texto).replace(/[.-]/g, " ").replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim()
+
+function separarNomes(campo) {
+  return String(campo || "").replace(/\([^)]*\)/g, "").split(/[,\n]/)
+    .map((n) => n.trim().replace(/\.$/, "")).filter((n) => n.length > 2)
+}
+
+// "Rei Leão, O (2023)" vira "O Rei Leão". O ano e mostrado a parte.
+function tituloLimpo(titulo) {
+  const t = String(titulo || "").replace(/\s*\((19|20)\d\d\)/, "").trim()
+  const m = t.match(/^(.*), (A|O|As|Os)$/)
+  return m ? `${m[2]} ${m[1]}` : t
+}
+
+// Mesma chave para montagens diferentes da mesma obra
+const chaveObra = (titulo) => soLetras(tituloLimpo(titulo).split(/ [-–] |: /)[0]).replace(/^(a|o|as|os) /, "")
+
+function distancia(a, b) {
+  let linha = Array.from({ length: b.length + 1 }, (_, i) => i)
+  for (let i = 1; i <= a.length; i++) {
+    const nova = [i]
+    for (let j = 1; j <= b.length; j++) {
+      nova.push(Math.min(linha[j] + 1, nova[j - 1] + 1, linha[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)))
+    }
+    linha = nova
+  }
+  return linha[b.length]
+}
+
+// Pares de nomes que podem ser a mesma pessoa com duas grafias
+function paresParecidos(nomes) {
+  const n = nomes.map(soLetras)
+  const partes = n.map((x) => (x ? x.split(" ") : []))
+  const pares = []
+  for (let i = 0; i < n.length; i++) {
+    for (let j = i + 1; j < n.length; j++) {
+      if (n[i][0] !== n[j][0] && !partes[i].some((p) => partes[j].includes(p))) continue
+      const a = partes[i], b = partes[j]
+      if (!a.length || !b.length) continue
+      const contido = a.every((p) => b.includes(p)) || b.every((p) => a.includes(p))
+      const apelido = a.length > 1 && b.length > 1 && a.at(-1) === b.at(-1) && (a[0].startsWith(b[0]) || b[0].startsWith(a[0]))
+      const letras = () => Math.min(n[i].length, n[j].length) >= 8 && Math.abs(n[i].length - n[j].length) <= 3 && n[i][0] === n[j][0] && distancia(n[i], n[j]) <= 3
+      if (contido || apelido || letras()) pares.push([i, j])
+    }
+  }
+  return pares
+}
+
+// Escolhe os musicais do jogo e organiza os elencos
+export function prepararDados(itens, aliases = {}) {
+  const oficial = new Map(Object.entries(aliases).map(([antigo, atual]) => [normalizar(antigo), atual]))
+  const grafia = new Map()
+  const todos = [...itens]
+    .filter((m) => m.id && m.titulo && !FORA_DO_JOGO.includes(m.id))
+    .sort((a, b) => (Number(b.popularidade) || 0) - (Number(a.popularidade) || 0))
+    .map((m) => {
+      const chaves = [...separarNomes(m.elenco), ...separarNomes(m.elencoAdicional)].map((nome) => {
+        const atual = oficial.get(normalizar(nome)) || nome
+        const chave = normalizar(atual)
+        if (!grafia.has(chave)) grafia.set(chave, atual)
+        return chave
+      })
+      return { id: m.id, titulo: tituloLimpo(m.titulo), ano: Number(m.ano) || 0, obra: chaveObra(m.titulo), capa: m.capa || "", chaves: [...new Set(chaves)] }
+    })
+
+  // Entra quem tem 2 ou mais artistas que tambem fizeram outro musical do jogo:
+  // um para a corrente chegar, outro para sair.
+  const fora = new Set()
+  let grupo, total
+  for (;;) {
+    grupo = todos.filter((m) => !fora.has(m)).slice(0, QUANTOS)
+    total = new Map()
+    grupo.forEach((m) => m.chaves.forEach((c) => total.set(c, (total.get(c) || 0) + 1)))
+    const ruins = grupo.filter((m) => m.chaves.filter((c) => total.get(c) >= 2).length < 2)
+    if (!ruins.length) break
+    ruins.forEach((m) => fora.add(m))
+  }
+
+  const posicao = new Map([...total.keys()].map((c, i) => [c, i]))
+  return {
+    artistas: [...total.keys()].map((c) => grafia.get(c)),
+    musicais: grupo.map(({ chaves, ...m }) => ({ ...m, elenco: chaves.map((c) => posicao.get(c)) })),
+  }
+}
+
+export function criarMotor({ artistas, musicais }, sorte = Math.random) {
+  const fez = artistas.map(() => [])
+  // Destaque: quem abre a lista do elenco costuma ter papel principal
+  const destaque = artistas.map(() => 0)
+  musicais.forEach((m, i) => m.elenco.forEach((a, pos) => {
+    fez[a].push(i)
+    destaque[a] += Math.max(0, 1 - pos / 12)
+  }))
+  // Nomes parecidos podem ser a mesma pessoa: nunca entram como resposta errada
+  const parecidos = artistas.map((_, i) => [i])
+  paresParecidos(artistas).forEach(([a, b]) => { parecidos[a].push(b); parecidos[b].push(a) })
+  const obrasDe = artistas.map((_, a) => new Set(parecidos[a].flatMap((p) => fez[p].map((m) => musicais[m].obra))))
+
+  const sortear = (l) => l[Math.floor(sorte() * l.length)]
+  const misturar = (lista) => {
+    const l = [...lista]
+    for (let i = l.length - 1; i > 0; i--) {
+      const j = Math.floor(sorte() * (i + 1));
+      [l[i], l[j]] = [l[j], l[i]]
+    }
+    return l
+  }
+
+  // Artistas do musical m que ainda levam a outro musical
+  const saidas = (m, usadosM, usadosA) => musicais[m].elenco.filter((a) =>
+    !usadosA.has(a) && fez[a].some((x) => x !== m && !usadosM.has(x)))
+
+  function duasErradas(grupos, conflita) {
+    const r = []
+    for (const g of grupos) for (const x of misturar(g)) {
+      if (r.length === 2) return r
+      if (!r.includes(x) && !r.some((y) => conflita(x, y))) r.push(x)
+    }
+    return r
+  }
+
+  // corrente = [{ t: "m" | "a", i }], sempre comecando por um musical.
+  // Devolve { t, certa, opcoes } ou null, quando nao ha mais para onde ir.
+  function pergunta(corrente) {
+    const n = corrente.length - 1, atual = corrente[n]
+    const usadosM = new Set(corrente.filter((e) => e.t === "m").map((e) => e.i))
+    const usadosA = new Set(corrente.filter((e) => e.t === "a").map((e) => e.i))
+
+    if (atual.t === "m") {
+      const m = musicais[atual.i]
+      const cand = saidas(atual.i, usadosM, usadosA).sort((a, b) => destaque[b] - destaque[a])
+      if (!cand.length) return null
+      const certa = sortear(cand.slice(0, n < 6 ? 4 : n < 14 ? 10 : cand.length))
+      const d = destaque[certa]
+      const ok = artistas.map((_, a) => a).filter((a) =>
+        fez[a].length > 1 && !usadosA.has(a) && !obrasDe[a].has(m.obra) && !parecidos[certa].includes(a))
+      const nivel = (a) => Math.abs(destaque[a] - d) <= Math.max(0.3, d * 0.35)
+      const epoca = (a) => fez[a].some((x) => Math.abs(musicais[x].ano - m.ano) <= 2)
+      const erradas = duasErradas([ok.filter((a) => nivel(a) && (n < 6 || epoca(a))), ok.filter(nivel), ok], (x, y) => parecidos[x].includes(y))
+      return { t: "a", certa, opcoes: misturar([certa, ...erradas]) }
+    }
+
+    const a = atual.i
+    const novos = fez[a].filter((x) => !usadosM.has(x))
+    if (!novos.length) return null
+    const seguem = novos.filter((x) => saidas(x, new Set([...usadosM, x]), usadosA).length)
+    const cand = (seguem.length ? seguem : novos).sort((x, y) => x - y)
+    const certa = sortear(cand.slice(0, n < 6 ? 4 : n < 14 ? 7 : cand.length))
+    const ok = musicais.map((_, x) => x).filter((x) =>
+      !usadosM.has(x) && !obrasDe[a].has(musicais[x].obra) && musicais[x].obra !== musicais[certa].obra)
+    const perto = (x) => Math.abs(musicais[x].ano - musicais[certa].ano) <= 3
+    const erradas = duasErradas([ok.filter((x) => (n < 6 ? x < 60 : perto(x))), ok], (x, y) => musicais[x].obra === musicais[y].obra)
+    return { t: "m", certa, opcoes: misturar([certa, ...erradas]) }
+  }
+
+  const inicio = () => ({ t: "m", i: Math.floor(sorte() * Math.min(40, musicais.length)) })
+  return { artistas, musicais, parecidos, pergunta, inicio }
+}

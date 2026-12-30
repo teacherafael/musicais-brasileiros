@@ -13,6 +13,7 @@ import Ranking from "./pages/Ranking"
 import Destaques from "./pages/Destaques"
 import Comunidade from "./pages/Comunidade"
 import Museu from "./pages/Museu"
+import Corrente from "./pages/Corrente"
 import Termos from "./pages/Termos"
 import Privacidade from "./pages/Privacidade"
 import Agradecimentos from "./pages/Agradecimentos"
@@ -106,6 +107,7 @@ function App() {
         <Route path="/destaques" element={<Destaques />} />
         <Route path="/comunidade" element={<Comunidade />} />
         <Route path="/museu" element={<Museu />} />
+        <Route path="/corrente" element={<Corrente />} />
         <Route path="/termos" element={<Termos />} />
 <Route path="/privacidade" element={<Privacidade />} />
 <Route path="/agradecimentos" element={<Agradecimentos />} />

@@ -1,0 +1,427 @@
+// src/pages/Corrente.jsx
+// Jogo Corrente dos Musicais: musical > artista > musical, ate o primeiro erro.
+// Leitura: so o indice da Home. Nao grava nada no banco; o recorde fica no aparelho.
+// As regras (quem entra, como as opcoes sao sorteadas) estao em src/jogo/motorCorrente.js.
+
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { Link } from "react-router-dom"
+import { lerIndiceHome } from "../indiceHome"
+import ALIASES from "../aliases.json"
+import { criarMotor, prepararDados } from "../jogo/motorCorrente"
+
+const TEMPO = 20 // segundos por pergunta, a partir da segunda
+const CHAVE_RECORDE = "corrente-mcdb-recorde"
+const ENDERECO = "https://mcdb.musicalcast.com.br/corrente"
+
+const semMovimento = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches
+const miniatura = (url) => (url || "").replace("-800.webp", "-400.webp")
+const acertosTexto = (n) => (n === 1 ? "acerto" : "acertos")
+const lerRecorde = () => { try { return Number(localStorage.getItem(CHAVE_RECORDE)) || 0 } catch { return 0 } }
+const gravarRecorde = (n) => { try { localStorage.setItem(CHAVE_RECORDE, String(n)) } catch { /* sem armazenamento, vale so nesta visita */ } }
+
+function carregarFonte() {
+  if (document.getElementById("fonte-anton")) return
+  const link = document.createElement("link")
+  link.id = "fonte-anton"
+  link.rel = "stylesheet"
+  link.href = "https://fonts.googleapis.com/css2?family=Anton&display=swap"
+  document.head.append(link)
+}
+
+// Cartaz do musical; se a imagem faltar, fica o titulo escrito no lugar
+function Cartaz({ musical, className = "", refCartaz }) {
+  const [falhou, setFalhou] = useState(false)
+  return (
+    <span className={`cr-cartaz ${className}`} ref={refCartaz}>
+      {falhou || !musical.capa
+        ? musical.titulo
+        : <img src={miniatura(musical.capa)} alt={`Cartaz de ${musical.titulo}`} onError={() => setFalhou(true)} />}
+    </span>
+  )
+}
+
+function Relogio({ prazo, aoAcabar }) {
+  const [falta, setFalta] = useState(TEMPO * 1000)
+  const acabar = useRef(aoAcabar)
+  useEffect(() => { acabar.current = aoAcabar })
+  useEffect(() => {
+    const id = setInterval(() => {
+      const f = Math.max(0, prazo - Date.now())
+      setFalta(f)
+      if (!f) { clearInterval(id); acabar.current() }
+    }, 100)
+    return () => clearInterval(id)
+  }, [prazo])
+  return (
+    <div className={`cr-tempo ${falta <= 5000 ? "fim" : ""}`} role="timer" aria-label="Tempo para responder">
+      <div><i style={{ width: `${falta / TEMPO / 10}%` }} /></div>
+      <b>{Math.ceil(falta / 1000)}</b>
+    </div>
+  )
+}
+
+// O total sobe contando na tela final
+function Contagem({ total }) {
+  const [n, setN] = useState(() => (total < 2 || semMovimento() ? total : 0))
+  useEffect(() => {
+    if (total < 2 || semMovimento()) return
+    const inicio = performance.now(), dura = Math.min(1100, 300 + total * 45)
+    let quadro
+    const passo = (t) => {
+      const k = Math.max(0, Math.min(1, (t - inicio) / dura))
+      setN(Math.round(total * (1 - (1 - k) ** 3)))
+      if (k < 1) quadro = requestAnimationFrame(passo)
+    }
+    quadro = requestAnimationFrame(passo)
+    return () => cancelAnimationFrame(quadro)
+  }, [total])
+  return <b>{n}</b>
+}
+
+const meio = (r) => [r.left + r.width / 2, r.top + r.height / 2]
+function rumo(de, para) {
+  const a = meio(de), b = meio(para)
+  return `translate(${a[0] - b[0]}px,${a[1] - b[1]}px)`
+}
+function copiaFixa(el) {
+  const r = el.getBoundingClientRect(), estilo = getComputedStyle(el), copia = el.cloneNode(true)
+  copia.setAttribute("aria-hidden", "true")
+  Object.assign(copia.style, {
+    position: "fixed", left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`,
+    margin: 0, zIndex: 5, pointerEvents: "none", font: estilo.font, color: estilo.color, textAlign: estilo.textAlign,
+  })
+  return { copia, r }
+}
+
+function Corrente() {
+  const [motor, setMotor] = useState(null)
+  const [falha, setFalha] = useState(false)
+  const [tentativa, setTentativa] = useState(0)
+  // fase: "perguntando" | "acertou" | "errou" | "fim"
+  const [jogo, setJogo] = useState(null)
+  const [recorde, setRecorde] = useState(lerRecorde)
+  const [copiado, setCopiado] = useState("")
+  const raiz = useRef(null), nomeRef = useRef(null), capaRef = useRef(null), trilhaRef = useRef(null), opcoesRef = useRef(null), placarRef = useRef(null)
+  const salto = useRef(null)
+
+  const comecar = useCallback((m) => {
+    const corrente = [m.inicio()]
+    setCopiado("")
+    setJogo({ corrente, atual: m.pergunta(corrente), fase: "perguntando", escolha: null, erro: null, prazo: 0, novo: false })
+  }, [])
+
+  useEffect(() => {
+    carregarFonte()
+    document.title = "Corrente dos Musicais | MCDb"
+    return () => { document.title = "MCDb" }
+  }, [])
+
+  useEffect(() => {
+    let ativo = true
+    lerIndiceHome().then((indice) => {
+      if (!ativo) return
+      const m = criarMotor(prepararDados(indice?.itens || [], ALIASES))
+      if (m.musicais.length < 10) throw new Error("Indice sem musicais suficientes para o jogo")
+      setMotor(m)
+      comecar(m)
+    }).catch((e) => { console.error("Corrente:", e); if (ativo) setFalha(true) })
+    return () => { ativo = false }
+  }, [comecar, tentativa])
+
+  const encerrar = useCallback((j) => {
+    const n = j.corrente.length - 1, novo = n > recorde
+    if (novo) { setRecorde(n); gravarRecorde(n) }
+    setJogo({ ...j, fase: "fim", novo })
+    window.scrollTo(0, 0)
+  }, [recorde])
+
+  // Depois de um acerto: mostra a resposta por um instante e segue para a proxima pergunta
+  useEffect(() => {
+    if (jogo?.fase !== "acertou") return
+    const id = setTimeout(() => {
+      const corrente = [...jogo.corrente, { t: jogo.atual.t, i: jogo.atual.certa }]
+      const atual = motor.pergunta(corrente)
+      if (!atual) { encerrar({ ...jogo, corrente }); return }
+      if (!semMovimento()) {
+        salto.current = {
+          botao: opcoesRef.current.querySelector(".certa").getBoundingClientRect(),
+          nome: copiaFixa(nomeRef.current),
+          capa: capaRef.current ? copiaFixa(capaRef.current) : null,
+        }
+      }
+      setJogo({ ...jogo, corrente, atual, fase: "perguntando", escolha: null, prazo: Date.now() + TEMPO * 1000 })
+    }, 700)
+    return () => clearTimeout(id)
+  }, [jogo, motor, encerrar])
+
+  // A resposta certa sobe ate o titulo, e o titulo antigo vira um elo da trilha
+  const passo = jogo?.fase === "fim" ? -1 : jogo?.corrente.length
+  useLayoutEffect(() => {
+    if (!passo || passo < 0) return
+    trilhaRef.current.scrollLeft = 1e6
+    const s = salto.current
+    salto.current = null
+    if (!s) return
+    const chip = trilhaRef.current.lastElementChild, c = chip.getBoundingClientRect()
+    const sumir = ({ copia, r }, escala) => {
+      raiz.current.append(copia)
+      const some = () => copia.remove()
+      copia.animate([{ transform: "none", opacity: 1 }, { transform: `${rumo(c, r)} scale(${escala})`, opacity: 0.2 }], { duration: 460, easing: "ease-in-out" }).finished.then(some, some)
+    }
+    const chegada = { duration: 560, easing: "cubic-bezier(.2,.8,.25,1)" }
+    sumir(s.nome, 0.36)
+    if (s.capa) sumir(s.capa, 0.2)
+    chip.animate([{ opacity: 0 }, { opacity: 0, offset: 0.75 }, { opacity: 1 }], 520)
+    nomeRef.current.animate([{ transform: `${rumo(s.botao, nomeRef.current.getBoundingClientRect())} scale(.42)`, color: "#ffcb3d" }, { transform: "none", color: "#fff" }], chegada)
+    capaRef.current?.animate([{ transform: "translateY(40px) scale(.7)", opacity: 0 }, { transform: "none", opacity: 1 }], chegada)
+  }, [passo])
+
+  // Em tela baixa, garante que os tres botoes fiquem a vista com o relogio correndo
+  useEffect(() => {
+    if (!passo || passo < 2) return
+    const sobra = opcoesRef.current.getBoundingClientRect().bottom + 14 - window.innerHeight
+    if (sobra > 0) window.scrollBy({ top: sobra, behavior: semMovimento() ? "auto" : "smooth" })
+  }, [passo])
+
+  // Deixa prontos os cartazes das opcoes, para o proximo aparecer na hora
+  useEffect(() => {
+    if (jogo?.atual?.t === "m") jogo.atual.opcoes.forEach((o) => { new Image().src = miniatura(motor.musicais[o].capa) })
+  }, [jogo?.atual, motor])
+
+  const nomeDe = (t, i) => (t === "a" ? motor.artistas[i] : motor.musicais[i].titulo)
+  const completo = (t, i) => (t === "a" ? motor.artistas[i] : `${motor.musicais[i].titulo} (${motor.musicais[i].ano})`)
+
+  function responder(o) {
+    if (jogo.fase !== "perguntando") return
+    const { atual, corrente } = jogo
+    if (o === atual.certa) {
+      if (!semMovimento()) placarRef.current.animate([{ transform: "scale(1)" }, { transform: "scale(1.5)" }, { transform: "scale(1)" }], 380)
+      setJogo({ ...jogo, fase: "acertou", escolha: o })
+      return
+    }
+    const e = corrente.at(-1), certa = completo(atual.t, atual.certa)
+    const erro = o === null
+      ? { texto: `O tempo acabou. A resposta era ${certa}.` }
+      : (() => {
+          const artista = nomeDe("a", e.t === "a" ? e.i : o), musical = e.t === "m" ? e.i : o
+          return { texto: `No MCDb, ${artista} não está no elenco de ${completo("m", musical)}. A resposta era ${certa}.`, musical: motor.musicais[musical].id }
+        })()
+    setJogo({ ...jogo, fase: "errou", escolha: o, erro })
+  }
+
+  async function copiar() {
+    const n = jogo.corrente.length - 1, p = jogo.corrente[0], u = jogo.corrente.at(-1)
+    const feito = n
+      ? `Fiz ${n} ${acertosTexto(n)} na Corrente dos Musicais, o jogo do MCDb: comecei em ${nomeDe(p.t, p.i)} e cheguei até ${nomeDe(u.t, u.i)}.`
+      : `Minha corrente no jogo do MCDb parou logo em ${nomeDe(p.t, p.i)}.`
+    try {
+      await navigator.clipboard.writeText(`${feito} Consegue ir mais longe? ${ENDERECO}`)
+      setCopiado("Copiado")
+    } catch { setCopiado("Não deu para copiar aqui") }
+  }
+
+  if (!jogo) {
+    return (
+      <main className="cr">
+        <style>{ESTILOS}</style>
+        <div className="cr-espera" role="status">
+          <h1>Corrente dos Musicais</h1>
+          {falha
+            ? <><p>Não consegui carregar os musicais. Confira a conexão e tente de novo.</p>
+                <button className="cr-principal" onClick={() => { setFalha(false); setTentativa((t) => t + 1) }}>Tentar de novo</button></>
+            : <p>Preparando a sua corrente...</p>}
+        </div>
+      </main>
+    )
+  }
+
+  const { corrente, atual, fase, escolha, erro, prazo, novo } = jogo
+  const acertos = corrente.length - 1 + (fase === "acertou" ? 1 : 0)
+  const elo = corrente.at(-1)
+  const musical = elo.t === "m" ? motor.musicais[elo.i] : null
+  const [principal, ...sub] = musical ? musical.titulo.split(/ [-–] /) : [motor.artistas[elo.i]]
+
+  return (
+    <main className="cr" ref={raiz}>
+      <style>{ESTILOS}</style>
+      <div className="cr-dentro">
+        <header className="cr-topo">
+          <h1>Corrente dos Musicais</h1>
+          <p aria-live="polite">
+            <span><b ref={placarRef}>{acertos}</b> {acertosTexto(acertos)}</span>
+            {recorde > 0 && <span>recorde {recorde}</span>}
+          </p>
+        </header>
+
+        {fase !== "fim" ? (
+          <>
+            <div className="cr-trilha" ref={trilhaRef} aria-label="Corrente até aqui">
+              {corrente.slice(0, -1).map((e, k) => <span key={k} className={e.t}>{nomeDe(e.t, e.i)}</span>).slice(-12)}
+            </div>
+            <section className="cr-jogo">
+              <div className={`cr-placa ${musical ? "com-capa" : ""}`}>
+                {musical && <Cartaz key={elo.i} musical={musical} refCartaz={capaRef} className="cr-capa" />}
+                <div>
+                  <h2 key={passo} ref={nomeRef} className={principal.length > 22 ? "longo" : ""}>{principal}</h2>
+                  {musical && <p>{[...sub, musical.ano].join(", ")}</p>}
+                </div>
+              </div>
+              <p className="cr-pede">{musical ? "Quem esteve no elenco deste musical?" : "Qual destes musicais tem esse artista no elenco?"}</p>
+              {prazo
+                ? fase === "perguntando"
+                  ? <Relogio key={prazo} prazo={prazo} aoAcabar={() => responder(null)} />
+                  : null
+                : <p className="cr-regra">Errou, acabou. A partir da próxima, você tem {TEMPO} segundos para responder.</p>}
+              <div className="cr-opcoes" key={`o${passo}`} ref={opcoesRef}>
+                {atual.opcoes.map((o) => (
+                  <button
+                    key={o}
+                    disabled={fase !== "perguntando"}
+                    className={fase === "perguntando" ? "" : o === atual.certa ? "certa" : o === escolha ? "errada" : "apagada"}
+                    onClick={() => responder(o)}
+                  >
+                    {nomeDe(atual.t, o)}
+                    {atual.t === "m" && <small>{motor.musicais[o].ano}</small>}
+                  </button>
+                ))}
+              </div>
+              <div role="status">
+                {fase === "acertou" && <p className="cr-aviso">Acertou!</p>}
+                {fase === "errou" && <p className="cr-aviso">{erro.texto}</p>}
+              </div>
+              {fase === "errou" && (
+                <button className="cr-principal" ref={(b) => b?.scrollIntoView({ block: "nearest" })} onClick={() => encerrar(jogo)}>Ver minha corrente</button>
+              )}
+            </section>
+          </>
+        ) : (
+          <section className="cr-fim">
+            <div className="cr-total">
+              <Contagem total={acertos} />
+              <h2>{!erro ? "Você fechou a corrente!" : acertos === 0 ? "A corrente nem começou" : `${acertosTexto(acertos)} nesta corrente`}</h2>
+              <p>{novo ? "É o seu novo recorde." : recorde ? `Seu recorde é ${recorde}.` : ""}</p>
+            </div>
+            <button className="cr-principal" onClick={() => { comecar(motor); window.scrollTo(0, 0) }}>Jogar de novo</button>
+            <div className="cr-outros">
+              <button onClick={copiar}>{copiado || "Copiar resultado"}</button>
+              {erro?.musical && <a href={`/musical/${erro.musical}`} target="_blank" rel="noopener">Acho que eu acertei: ver o elenco</a>}
+            </div>
+            {/* Cada linha: um cartaz e, do outro lado, o artista que leva ao proximo */}
+            <ol className="cr-lista">
+              {corrente.filter((e) => e.t === "m").map((e, k) => {
+                const m = motor.musicais[e.i], ligacao = corrente[k * 2 + 1]
+                return (
+                  <li key={k} style={{ animationDelay: `${Math.min(k, 8) * 120}ms` }}>
+                    <Link className="cr-musical" to={`/musical/${m.id}`} target="_blank"><Cartaz musical={m} />{completo("m", e.i)}</Link>
+                    {ligacao && (
+                      <div className="cr-elo">
+                        <Link to={`/pessoa/${encodeURIComponent(motor.artistas[ligacao.i])}`} target="_blank">{motor.artistas[ligacao.i]}</Link>
+                      </div>
+                    )}
+                  </li>
+                )
+              })}
+            </ol>
+          </section>
+        )}
+      </div>
+    </main>
+  )
+}
+
+const ESTILOS = `
+main.cr { --escuro: #6f0b1b; --placa: #fff6e6; --tinta: #23090e; --luz: #ffcb3d;
+  display: block; position: relative; width: 100%; max-width: none; margin: 0; padding: 0; min-height: calc(100dvh - 70px); overflow-x: clip;
+  background: #640818; color: #fff; font: 18px/1.45 var(--fonte-corpo, sans-serif); }
+main.cr ~ footer { margin-top: 0 !important; }
+.cr::before { content: ""; position: absolute; inset: 0 0 auto; height: min(100%, 100dvh);
+  background: radial-gradient(ellipse 95% 72% at 50% 34%, #dc2440 0%, #b9182f 42%, #8a0f22 74%, #640818 100%); }
+.cr *, .cr *::before, .cr *::after { box-sizing: border-box; min-width: 0; }
+.cr h1, .cr h2 { font-family: Anton, Impact, sans-serif; font-weight: 400; line-height: 1.12; margin: 0; color: #fff; text-wrap: balance; text-transform: none; letter-spacing: 0; }
+.cr p { margin: 0; }
+.cr button { font-family: inherit; border: 0; cursor: pointer; min-height: 48px; }
+.cr a { color: inherit; text-decoration: none; }
+.cr button:focus-visible, .cr a:focus-visible { outline: 4px solid var(--luz); outline-offset: 3px; }
+.cr-dentro { position: relative; max-width: 680px; min-height: inherit; margin: 0 auto; padding: 16px 18px 26px; display: flex; flex-direction: column; }
+.cr-espera { position: relative; min-height: inherit; padding: 24px 18px; display: grid; place-content: center; gap: 14px; text-align: center; }
+.cr-espera h1 { font-size: 38px; }
+
+.cr-topo { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.cr-topo h1 { font-size: clamp(22px, 6.4vw, 34px); white-space: nowrap; }
+.cr-topo p { flex: none; text-align: right; font-weight: 600; line-height: 1.2; }
+.cr-topo p span { display: block; }
+.cr-topo b { display: inline-block; font: 400 30px/1 Anton, Impact, sans-serif; color: var(--luz); margin-right: 4px; }
+.cr-trilha { display: flex; align-items: center; overflow-x: auto; scrollbar-width: none; margin: 12px -18px 0; padding: 4px 18px; min-height: 46px; }
+.cr-trilha::-webkit-scrollbar { display: none; }
+.cr-trilha span { flex: none; white-space: nowrap; padding: 5px 13px; border-radius: 99px; background: var(--escuro); font-size: 16px; }
+.cr-trilha span.m { background: var(--placa); color: var(--tinta); border-radius: 5px; font-weight: 600; }
+.cr-trilha span + span { margin-left: 20px; position: relative; }
+.cr-trilha span + span::before { content: ""; position: absolute; right: 100%; top: 50%; width: 20px; height: 4px; margin-top: -2px; background: var(--luz); }
+
+.cr-jogo { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 20px; padding-top: 12px; }
+.cr-placa { min-height: 176px; display: grid; align-items: center; justify-content: center; text-align: center; }
+.cr-placa h2 { font-size: clamp(42px, 12.5vw, 72px); overflow-wrap: break-word; }
+.cr-placa h2.longo { font-size: clamp(33px, 9vw, 54px); }
+.cr-placa p { margin-top: 10px; font-size: 20px; line-height: 1.25; font-weight: 600; color: var(--luz); }
+.cr-placa.com-capa { grid-template-columns: auto minmax(0, 1fr); gap: 20px; text-align: left; }
+.com-capa h2 { font-size: clamp(31px, 9vw, 58px); line-height: 1.2; }
+.com-capa h2.longo { font-size: clamp(25px, 6.7vw, 42px); }
+.cr-cartaz { display: grid; place-items: center; aspect-ratio: 3/4; border-radius: 7px; overflow: hidden; background: var(--placa); color: var(--tinta); box-shadow: 0 10px 24px #3a020c99; text-align: center; font-weight: 700; font-size: 17px; line-height: 1.2; }
+.cr-cartaz img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cr-capa { width: clamp(126px, 35vw, 176px); }
+.cr-pede { font-size: 21px; line-height: 1.3; font-weight: 600; text-align: center; }
+.cr-regra { margin-top: -10px !important; text-align: center; }
+.cr-aviso { text-align: center; }
+.cr-tempo { display: flex; align-items: center; gap: 14px; margin-top: -6px; height: 28px; }
+.cr-tempo div { flex: 1; height: 10px; border-radius: 9px; background: var(--escuro); overflow: hidden; }
+.cr-tempo i { display: block; height: 100%; border-radius: 9px; background: var(--luz); }
+.cr-tempo b { font: 400 26px/1 Anton, Impact, sans-serif; width: 30px; text-align: right; }
+.cr-tempo.fim i { background: #fff; }
+.cr-opcoes { display: grid; gap: 12px; }
+.cr-opcoes button { background: var(--placa); color: var(--tinta); border-radius: 8px; min-height: 66px; padding: 8px 16px; font-weight: 700; font-size: 20px; line-height: 1.2; box-shadow: 0 5px 0 var(--escuro); transition: transform .1s; animation: cr-sobe .38s ease-out backwards; }
+.cr-opcoes button:nth-child(2) { animation-delay: .07s; }
+.cr-opcoes button:nth-child(3) { animation-delay: .14s; }
+.cr-opcoes button:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--escuro); }
+.cr-opcoes button:disabled { cursor: default; }
+.cr-opcoes small { display: block; font-size: 17px; font-weight: 400; margin-top: 2px; }
+.cr-opcoes .certa { background: var(--luz); }
+.cr-opcoes .errada { background: var(--tinta); color: #fff; }
+.cr-opcoes .apagada { opacity: .45; }
+.cr-principal { background: var(--luz); color: var(--tinta); border-radius: 8px; font-weight: 700; font-size: 20px; padding: 14px 20px; box-shadow: 0 5px 0 var(--escuro); width: 100%; }
+
+.cr-fim { padding-top: 18px; display: grid; gap: 18px; }
+.cr-total { text-align: center; }
+.cr-total b { display: block; font: 400 112px/1 Anton, Impact, sans-serif; color: var(--luz); }
+.cr-total h2 { font-size: 32px; }
+.cr-total p { margin-top: 8px; }
+.cr-outros { display: grid; gap: 10px; }
+.cr-outros > * { display: grid; place-items: center; background: none; color: #fff !important; border: 2px solid #fff !important; border-radius: 8px; min-height: 48px; font-size: 18px; font-weight: 600; padding: 10px 16px; text-align: center; }
+.cr-lista { --alto: 176px; list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 26px; }
+.cr-lista li { display: grid; grid-template-columns: 1fr 1fr; position: relative; animation: cr-sobe .35s ease-out backwards; }
+.cr-musical { display: grid; justify-items: center; align-content: start; gap: 8px; text-align: center; font-weight: 600; font-size: 17px; line-height: 1.25; z-index: 1; }
+.cr-lista .cr-cartaz { height: var(--alto); }
+.cr-elo { position: relative; height: var(--alto); display: grid; place-items: center; }
+.cr-elo a { background: var(--placa); color: var(--tinta); border-radius: 99px; padding: 9px 16px; font-size: 18px; font-weight: 700; line-height: 1.15; text-align: center; z-index: 1; }
+.cr-lista li:nth-child(even) .cr-musical { order: 2; }
+.cr-elo::before { content: ""; position: absolute; top: 50%; height: 4px; margin-top: -2px; left: -50%; right: 50%; background: var(--luz); }
+.cr-lista li:nth-child(even) .cr-elo::before { left: 50%; right: -50%; }
+.cr-lista li:not(:last-child)::after { content: ""; position: absolute; width: 4px; margin-left: -2px; left: 75%; top: calc(var(--alto) / 2); bottom: -26px; background: var(--luz); }
+.cr-lista li:nth-child(even):not(:last-child)::after { left: 25%; }
+
+@keyframes cr-sobe { 0% { opacity: 0; transform: translateY(18px); } }
+@media (min-width: 600px) { .cr-lista { --alto: 220px; } }
+@media (max-width: 600px) {
+  .cr-dentro { padding-top: 10px; padding-bottom: 18px; }
+  .cr-trilha { margin-top: 4px; min-height: 42px; }
+  .cr-jogo { gap: 13px; padding-top: 4px; }
+  .cr-placa { min-height: 158px; }
+  .cr-capa { width: 116px; }
+  .cr-pede { font-size: 19px; }
+  .cr-regra { margin-top: -6px !important; }
+  .cr-opcoes { gap: 10px; }
+  .cr-opcoes button { min-height: 58px; font-size: 19px; }
+}
+@media (prefers-reduced-motion: reduce) { .cr *, .cr *::before { animation: none !important; transition: none !important; } }
+`
+
+export default Corrente
