@@ -1,6 +1,6 @@
 // src/pages/Corrente.jsx
 // Jogo Corrente dos Musicais: musical > artista > musical, ate o primeiro erro.
-// Joga sem login, com uma leitura (o indice da Home); o recorde fica no aparelho.
+// Joga sem login; o recorde fica no aparelho. Os musicais vem prontos da /api/corrente.
 // O login so e pedido para entrar no ranking do mes, que quem grava e a /api/corrente.
 // As regras (quem entra, como as opcoes sao sorteadas) estao em src/jogo/motorCorrente.js.
 
@@ -25,6 +25,20 @@ const miniatura = (url) => (url || "").replace("-800.webp", "-400.webp")
 const acertosTexto = (n) => (n === 1 ? "acerto" : "acertos")
 const lerRecorde = () => { try { return Number(localStorage.getItem(CHAVE_RECORDE)) || 0 } catch { return 0 } }
 const gravarRecorde = (n) => { try { localStorage.setItem(CHAVE_RECORDE, String(n)) } catch { /* sem armazenamento, vale so nesta visita */ } }
+
+// Dados do jogo pela /api/corrente, que e leve e fica guardada na Vercel.
+// Se ela falhar (ou no localhost, onde a /api nao existe), usa o indice da Home.
+async function carregarDados() {
+  try {
+    const resp = await fetch("/api/corrente", { signal: AbortSignal.timeout?.(8000) })
+    const dados = await resp.json()
+    if (!resp.ok || !dados.musicais?.length || !dados.pares) throw new Error("resposta inesperada")
+    return dados
+  } catch {
+    const indice = await lerIndiceHome()
+    return prepararDados(indice?.itens || [], ALIASES)
+  }
+}
 
 function carregarFonte() {
   if (document.getElementById("fonte-anton")) return
@@ -180,9 +194,9 @@ function Corrente() {
 
   useEffect(() => {
     let ativo = true
-    lerIndiceHome().then((indice) => {
+    carregarDados().then((dados) => {
       if (!ativo) return
-      const m = criarMotor(prepararDados(indice?.itens || [], ALIASES))
+      const m = criarMotor(dados)
       if (m.musicais.length < 10) throw new Error("Indice sem musicais suficientes para o jogo")
       setMotor(m)
       // Voltou do login do Google com uma corrente esperando: reabre a tela final
@@ -365,13 +379,13 @@ function Corrente() {
     <main className="cr" ref={raiz}>
       <style>{ESTILOS}</style>
       <div className="cr-dentro">
-        <header className="cr-topo">
+        <div className="cr-topo">
           <h1>Corrente dos Musicais</h1>
           <p aria-live="polite">
             <span><b ref={placarRef}>{acertos}</b> {acertosTexto(acertos)}</span>
             {recorde > 0 && <span>recorde {recorde}</span>}
           </p>
-        </header>
+        </div>
 
         {fase !== "fim" ? (
           <>

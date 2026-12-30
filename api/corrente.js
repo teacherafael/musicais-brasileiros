@@ -1,5 +1,9 @@
 // api/corrente.js
-// Ranking mensal do jogo Corrente dos Musicais.
+// Jogo Corrente dos Musicais: dados do jogo (GET) e ranking mensal (POST).
+//
+// GET: devolve só os musicais e elencos que entram no jogo, já prontos. É bem mais
+// leve que o índice da Home, e a Vercel guarda a resposta por 1 hora. Por isso, um
+// elenco corrigido pode levar cerca de 1 hora para aparecer no jogo.
 //
 // Só o servidor grava em correnteRanking/{mes}/participantes/{uid}. Antes de gravar,
 // confere se a corrente enviada existe mesmo nos elencos do MCDb.
@@ -48,6 +52,13 @@ async function lerItensDoIndice() {
   return itens.concat(...outras.map((s) => (s.exists ? s.data().itens || [] : [])));
 }
 
+async function enviarDados(res) {
+  const { prepararDados } = await import("../src/jogo/motorCorrente.js");
+  const dados = prepararDados(await lerItensDoIndice(), ALIASES);
+  res.setHeader("Cache-Control", "public, max-age=300, s-maxage=3600, stale-while-revalidate=604800");
+  return res.status(200).json(dados);
+}
+
 async function registrar(usuario, corpo, res) {
   const { conferirCorrente } = await import("../src/jogo/motorCorrente.js");
   const pontos = conferirCorrente(corpo.elos, await lerItensDoIndice(), ALIASES);
@@ -83,7 +94,15 @@ async function apagarMinhas(usuario, res) {
 }
 
 module.exports = async (req, res) => {
-  if (req.method !== "POST") return erro(res, 405, "Use POST.");
+  if (req.method === "GET") {
+    try {
+      return await enviarDados(res);
+    } catch (e) {
+      console.error("api/corrente (dados):", e);
+      return erro(res, 500, "Não foi possível montar o jogo agora.");
+    }
+  }
+  if (req.method !== "POST") return erro(res, 405, "Use GET ou POST.");
 
   const usuario = await lerUsuario(req);
   if (!usuario) return erro(res, 401, "Entre com a sua conta para continuar.");

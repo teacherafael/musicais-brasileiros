@@ -89,13 +89,15 @@ export function prepararDados(itens, aliases = {}) {
   }
 
   const posicao = new Map([...total.keys()].map((c, i) => [c, i]))
+  const artistas = [...total.keys()].map((c) => grafia.get(c))
   return {
-    artistas: [...total.keys()].map((c) => grafia.get(c)),
+    artistas,
+    pares: paresParecidos(artistas),
     musicais: grupo.map(({ chaves, ...m }) => ({ ...m, elenco: chaves.map((c) => posicao.get(c)) })),
   }
 }
 
-export function criarMotor({ artistas, musicais }, sorte = Math.random) {
+export function criarMotor({ artistas, musicais, pares }, sorte = Math.random) {
   const fez = artistas.map(() => [])
   // Destaque: quem abre a lista do elenco costuma ter papel principal
   const destaque = artistas.map(() => 0)
@@ -105,7 +107,7 @@ export function criarMotor({ artistas, musicais }, sorte = Math.random) {
   }))
   // Nomes parecidos podem ser a mesma pessoa: nunca entram como resposta errada
   const parecidos = artistas.map((_, i) => [i])
-  paresParecidos(artistas).forEach(([a, b]) => { parecidos[a].push(b); parecidos[b].push(a) })
+  pares.forEach(([a, b]) => { parecidos[a].push(b); parecidos[b].push(a) })
   const obrasDe = artistas.map((_, a) => new Set(parecidos[a].flatMap((p) => fez[p].map((m) => musicais[m].obra))))
 
   const sortear = (l) => l[Math.floor(sorte() * l.length)]
