@@ -5,9 +5,11 @@
 // Teatro com "salas" (teatros.js): o grupo mostra a sala junto com o setor.
 // "Procurar pelo meu lugar": filtra as visões já carregadas (nenhuma leitura extra)
 // e mostra primeiro a mesma fileira, depois as vizinhas, por proximidade do assento.
+// Quem chega pelo link /teatro/ID?enviar=1 (página Teatros) cai direto no formulário;
+// se não estiver logado, vê antes o convite para entrar com o Google.
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { collection, getDocs, query, where } from "firebase/firestore";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth, db } from "../firebase";
@@ -17,12 +19,12 @@ import { apagarVisao, infoAvaliacao, mesAno, milis, textoLugar, textoSetor } fro
 const maisRecentesPrimeiro = (a, b) => milis(b.criadoEm) - milis(a.criadoEm);
 
 const botaoPrincipal = {
-  background: "#0a2c59",
-  color: "#fff",
+  background: "#F5C518",
+  color: "#1a1a1a",
   border: "none",
   borderRadius: 8,
-  padding: "10px 16px",
-  fontSize: 14,
+  padding: "12px 18px",
+  fontSize: 16,
   fontWeight: 700,
   cursor: "pointer",
   fontFamily: "var(--fonte-corpo)",
@@ -91,6 +93,10 @@ const faixa = {
 
 export default function VisaoPlateia({ teatro, musicais }) {
   const [usuario, setUsuario] = useState(null);
+  const [loginConferido, setLoginConferido] = useState(false);
+  const [parametros, setParametros] = useSearchParams();
+  const querEnviar = parametros.get("enviar") === "1";
+  const secaoRef = useRef(null);
   const [aprovadas, setAprovadas] = useState([]);
   const [minhasPendentes, setMinhasPendentes] = useState([]);
   const [carregando, setCarregando] = useState(true);
@@ -104,7 +110,43 @@ export default function VisaoPlateia({ teatro, musicais }) {
 
   const salas = Array.isArray(teatro.salas) ? teatro.salas : [];
 
-  useEffect(() => onAuthStateChanged(auth, setUsuario), []);
+  useEffect(() => onAuthStateChanged(auth, (u) => {
+    setUsuario(u);
+    setLoginConferido(true);
+  }), []);
+
+  // O pedido de envio fica no endereço (?enviar=1), então sobrevive ao login.
+  useEffect(() => {
+    if (!querEnviar || !loginConferido) return;
+    if (usuario) {
+      setMensagem(null);
+      setFormAberto(true);
+      setParametros((p) => {
+        const novo = new URLSearchParams(p);
+        novo.delete("enviar");
+        return novo;
+      }, { replace: true });
+    } else {
+      secaoRef.current?.scrollIntoView({ block: "start" });
+    }
+  }, [querEnviar, loginConferido, usuario, setParametros]);
+
+  // O login mora no Header.jsx, que escuta este aviso.
+  const entrar = () => window.dispatchEvent(new Event("mcdb:entrar"));
+
+  function pedirEnvio() {
+    if (usuario) {
+      setMensagem(null);
+      setFormAberto(true);
+      return;
+    }
+    setParametros((p) => {
+      const novo = new URLSearchParams(p);
+      novo.set("enviar", "1");
+      return novo;
+    }, { replace: true });
+    entrar();
+  }
 
   const carregarAprovadas = useCallback(async () => {
     setCarregando(true);
@@ -225,7 +267,7 @@ export default function VisaoPlateia({ teatro, musicais }) {
   const vazio = !carregando && grupos.length === 0 && minhasPendentes.length === 0;
 
   return (
-    <section style={{ marginBottom: 40 }}>
+    <section ref={secaoRef} style={{ marginBottom: 40, scrollMarginTop: 90 }}>
       <div
         style={{
           display: "flex",
@@ -241,16 +283,19 @@ export default function VisaoPlateia({ teatro, musicais }) {
         <h2 style={{ fontFamily: "var(--fonte-titulo)", fontSize: 24, color: "#0a2c59", margin: 0 }}>
           Visão da plateia
         </h2>
-        {usuario ? (
-          <button onClick={() => { setMensagem(null); setFormAberto(true); }} style={botaoPrincipal}>
-            Enviar minha visão
-          </button>
-        ) : (
-          <span style={{ fontSize: 14, color: "#777" }}>
-            Entre com o Google, no topo da página, para enviar a sua.
-          </span>
-        )}
+        <button onClick={pedirEnvio} style={botaoPrincipal}>
+          Enviar foto do meu lugar
+        </button>
       </div>
+
+      {querEnviar && loginConferido && !usuario && (
+        <div style={{ background: "#0f4f5c", color: "#fff", borderRadius: 10, padding: "18px 20px", margin: "0 0 20px" }}>
+          <p style={{ fontSize: 18, lineHeight: 1.45, margin: "0 0 14px" }}>
+            Para enviar a sua foto, entre com a sua conta Google. O formulário abre em seguida.
+          </p>
+          <button onClick={entrar} style={botaoPrincipal}>Entrar com Google</button>
+        </div>
+      )}
 
       {teatro.palcoVariavel && (
         <p style={{ fontSize: 14, color: "#666", margin: "0 0 16px", lineHeight: 1.5 }}>
