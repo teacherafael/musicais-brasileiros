@@ -906,6 +906,7 @@ async function fazerUploadCapaNovo(arquivo) {
     setFormEntidade({
       tipo: e.tipo || "artista",
       nome: e.nome || "",
+      profissao: e.profissao || "",
       bio: e.bio || "",
       imagem: e.imagem || "",
       tipoImagem: e.tipoImagem || "foto",
@@ -956,6 +957,7 @@ async function fazerUploadCapaNovo(arquivo) {
     const payload = {
       tipo: formEntidade.tipo || "artista",
       nome,
+      profissao: (formEntidade.profissao || "").trim(),
       bio: (formEntidade.bio || "").trim(),
       imagem: (formEntidade.imagem || "").trim(),
       tipoImagem: formEntidade.tipoImagem || "foto",
@@ -1788,6 +1790,7 @@ async function fazerUploadCapaNovo(arquivo) {
             </div>
 
             {campoEntidade("Nome (igual aos créditos)", "nome")}
+            {campoEntidade("Profissão (frase curta, aparece na página Destaques)", "profissao", false, "ex: Ator, cantor e dublador")}
             {campoEntidade("Bio", "bio", true)}
 
             <div style={{ marginBottom: "12px" }}>
@@ -1878,7 +1881,7 @@ async function fazerUploadCapaNovo(arquivo) {
 
             <div style={{ marginBottom: "16px" }}>
               <label style={{ display: "block", fontSize: "12px", fontWeight: "500", color: "#888", textTransform: "uppercase", letterSpacing: "1px", marginBottom: "8px" }}>
-                Fotos de trabalho (até 10, cole as URLs do R2)
+                Fotos de trabalho (até 20, cole as URLs do R2). As três primeiras aparecem na página Destaques
               </label>
               {fotosTrabalho.map((url, i) => (
                 <div key={i} style={{ display: "flex", gap: "8px", marginBottom: "8px", alignItems: "center" }}>
