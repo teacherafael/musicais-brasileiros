@@ -2,8 +2,31 @@
 // Regras do jogo Corrente dos Musicais. Nao le o banco e nao desenha nada:
 // recebe os itens do indice da Home e devolve as perguntas.
 
-const QUANTOS = 150      // quantos musicais entram, dos mais vistos para os menos vistos
-const FORA_DO_JOGO = []  // ids de musicais que nao devem entrar, ex.: ["donatello"]
+const QUANTOS = 156      // quantos musicais entram, dos mais vistos para os menos vistos
+
+// O id e o fim do endereco da pagina: mcdb.musicalcast.com.br/musical/ID
+// Nunca entram, mesmo entre os mais vistos:
+const FORA_DO_JOGO = [
+  "hadassa---o-musical",
+  "chato",             // Chatô e os Diários Associados
+  "o-filho-prodigo",
+  "80-a-decada-do-vale-tudo--docmusical",
+]
+// Sempre entram, mesmo fora dos mais vistos (ocupam vagas dentro dos QUANTOS):
+const SEMPRE_NO_JOGO = [
+  "vinganca---o-musical",
+  "rent-1999",
+  "les-miserables",    // montagem de 2001
+  "quase-normal",
+  "a-igreja-do-diabo",
+  "ou-tudo-ou-nada",
+  "hadestown",
+  "o-diabo-veste-prada---um-novo-musical",
+  "evita-2011",
+  "nas-alturas",
+]
+// Montagens da mesma obra com titulos diferentes: uma nunca e opcao errada da outra
+const MESMA_OBRA = { "evita open air": "evita" }
 
 const normalizar = (texto) =>
   String(texto || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
@@ -25,7 +48,10 @@ function tituloLimpo(titulo) {
 }
 
 // Mesma chave para montagens diferentes da mesma obra
-const chaveObra = (titulo) => soLetras(tituloLimpo(titulo).split(/ [-–] |: /)[0]).replace(/^(a|o|as|os) /, "")
+const chaveObra = (titulo) => {
+  const chave = soLetras(tituloLimpo(titulo).split(/ [-–] |: /)[0]).replace(/^(a|o|as|os) /, "")
+  return MESMA_OBRA[chave] || chave
+}
 
 function distancia(a, b) {
   let linha = Array.from({ length: b.length + 1 }, (_, i) => i)
@@ -80,7 +106,10 @@ export function prepararDados(itens, aliases = {}) {
   const fora = new Set()
   let grupo, total
   for (;;) {
-    grupo = todos.filter((m) => !fora.has(m)).slice(0, QUANTOS)
+    const podem = todos.filter((m) => !fora.has(m))
+    const fixo = (m) => SEMPRE_NO_JOGO.includes(m.id)
+    let vagas = QUANTOS - podem.filter(fixo).length
+    grupo = podem.filter((m) => fixo(m) || vagas-- > 0) // continua dos mais vistos para os menos vistos
     total = new Map()
     grupo.forEach((m) => m.chaves.forEach((c) => total.set(c, (total.get(c) || 0) + 1)))
     const ruins = grupo.filter((m) => m.chaves.filter((c) => total.get(c) >= 2).length < 2)
