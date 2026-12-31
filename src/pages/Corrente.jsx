@@ -11,6 +11,8 @@ import { auth } from "../firebase"
 import { lerIndiceHome } from "../indiceHome"
 import ALIASES from "../aliases.json"
 import { criarMotor, prepararDados } from "../jogo/motorCorrente"
+import { criarImagemDaCorrente } from "../jogo/imagemCorrente"
+import logoCard from "../assets/mcdb-logo-card.png"
 import {
   MINIMO_RANKING, chamarRanking, dentroDeApp, gravarRecusa, guardarEspera, lerEspera,
   lerMinhaMarca, lerPosicao, lerRanking, lerRecusa, limparEspera, nomeDoMes,
@@ -141,6 +143,49 @@ function Ranking({ usuario, marca, aoSair }) {
       {posicao > 0 && <p>Você está em {posicao}º lugar, com {marca} acertos.</p>}
       {marca > 0 && <button className="cr-discreto" onClick={aoSair}>Sair do ranking</button>}
     </div>
+  )
+}
+
+// Imagem do resultado para os Stories. Ela e preparada assim que a partida termina,
+// porque o iPhone so deixa compartilhar logo depois do toque, sem espera no meio.
+function BotaoStories({ acertos, musicais }) {
+  const [imagem, setImagem] = useState(null)
+  const [falhou, setFalhou] = useState(false)
+  const [aberta, setAberta] = useState(false)
+  useEffect(() => {
+    let ativo = true
+    criarImagemDaCorrente({ acertos, musicais, logo: logoCard })
+      .then((i) => { if (ativo) setImagem(i) })
+      .catch((e) => { console.error("Imagem da Corrente:", e); if (ativo) setFalhou(true) })
+    return () => { ativo = false }
+    // Uma imagem por partida: o componente e recriado a cada tela final
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  if (falhou) return null
+
+  function compartilhar() {
+    const dados = { files: [imagem.arquivo] }
+    if (navigator.canShare?.(dados)) {
+      navigator.share(dados).catch((e) => { if (e?.name !== "AbortError") setAberta(true) })
+      return
+    }
+    if (dentroDeApp() || window.matchMedia("(pointer: coarse)").matches) { setAberta(true); return }
+    const link = document.createElement("a")
+    link.href = imagem.previa
+    link.download = imagem.arquivo.name
+    link.click()
+  }
+  return (
+    <>
+      <button disabled={!imagem} onClick={compartilhar}>{imagem ? "Compartilhar nos Stories" : "Preparando a imagem..."}</button>
+      {aberta && (
+        <div className="cr-previa" role="dialog" aria-label="Imagem para os Stories">
+          <p>Segure o dedo na imagem para salvar e depois poste nos seus Stories.</p>
+          <img src={imagem.previa} alt={`Resultado: ${acertos} ${acertosTexto(acertos)} na Corrente dos Musicais`} />
+          <button className="cr-principal" onClick={() => setAberta(false)}>Fechar</button>
+        </div>
+      )}
+    </>
   )
 }
 
@@ -454,6 +499,12 @@ function Corrente() {
             {erroRanking && <p className="cr-aviso" role="alert">{erroRanking}</p>}
             <button className="cr-principal" onClick={() => { comecar(motor); window.scrollTo(0, 0) }}>Jogar de novo</button>
             <div className="cr-outros">
+              {acertos > 0 && (
+                <BotaoStories
+                  acertos={acertos}
+                  musicais={corrente.filter((e) => e.t === "m").map((e) => ({ titulo: motor.musicais[e.i].titulo, capa: miniatura(motor.musicais[e.i].capa) }))}
+                />
+              )}
               {!verRanking && <button onClick={() => setVerRanking(true)}>Ver ranking do mês</button>}
               <button onClick={copiar}>{copiado || "Copiar resultado"}</button>
               {erro?.musical && <a href={`/musical/${erro.musical}`} target="_blank" rel="noopener">Acho que eu acertei: ver o elenco</a>}
@@ -549,6 +600,9 @@ main.cr ~ footer { margin-top: 0 !important; }
 .cr-total p { margin-top: 8px; }
 .cr-outros { display: grid; gap: 10px; }
 .cr-outros > * { display: grid; place-items: center; background: none; color: #fff !important; border: 2px solid #fff !important; border-radius: 8px; min-height: 48px; font-size: 18px; font-weight: 600; padding: 10px 16px; text-align: center; }
+.cr .cr-previa { position: fixed; inset: 0; z-index: 1000; background: rgba(20, 2, 6, .94); border: 0 !important; border-radius: 0; padding: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
+.cr-previa img { max-width: 100%; min-height: 0; flex: 0 1 auto; max-height: 70dvh; border-radius: 8px; -webkit-touch-callout: default; }
+.cr-previa .cr-principal { max-width: 360px; }
 .cr-convite { background: var(--placa); color: var(--tinta); border-radius: 8px; padding: 20px 18px; display: grid; gap: 12px; text-align: center; }
 .cr-convite h2 { font-size: 27px; color: var(--tinta); }
 .cr-entrar { background: #a5142a; color: #fff; border-radius: 8px; font-weight: 700; font-size: 20px; }
