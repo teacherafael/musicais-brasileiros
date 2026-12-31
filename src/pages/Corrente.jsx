@@ -157,7 +157,7 @@ function Ranking({ usuario, versao, aoSair }) {
           </ol>
         )}
       {pronto?.posicao > 0 && <p>Você está em {pronto.posicao}º lugar, com {pronto.minha} acertos.</p>}
-      {pronto?.minha > 0 && <button className="cr-discreto" onClick={aoSair}>Sair do ranking</button>}
+      {pronto?.minha > 0 && <button className="cr-discreto" onClick={aoSair}>Retirar meu nome do ranking</button>}
     </div>
   )
 }
@@ -323,7 +323,7 @@ function Corrente() {
   }
 
   async function sairDoRanking() {
-    if (!window.confirm("Sair do ranking? Seu nome e suas marcas deixam de aparecer, no mês e nos recordes.")) return
+    if (!window.confirm("Retirar seu nome do ranking? Seu nome e suas marcas deixam de aparecer, no mês e nos recordes.")) return
     try {
       await chamarRanking(usuario, { acao: "apagarMinhas" })
       naoConvidarAte(Math.max(recusa, marca || 0, jogo.corrente.length - 1))
