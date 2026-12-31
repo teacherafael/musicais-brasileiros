@@ -210,11 +210,13 @@ function rumo(de, para) {
   const a = meio(de), b = meio(para)
   return `translate(${a[0] - b[0]}px,${a[1] - b[1]}px)`
 }
-function copiaFixa(el) {
+// A copia fica dentro do jogo (absolute), que corta o que passa dos lados. Com fixed, a pagina alargava no iPhone.
+function copiaSolta(el) {
+  const base = el.closest(".cr").getBoundingClientRect()
   const r = el.getBoundingClientRect(), estilo = getComputedStyle(el), copia = el.cloneNode(true)
   copia.setAttribute("aria-hidden", "true")
   Object.assign(copia.style, {
-    position: "fixed", left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`,
+    position: "absolute", left: `${r.left - base.left}px`, top: `${r.top - base.top}px`, width: `${r.width}px`, height: `${r.height}px`,
     margin: 0, zIndex: 5, pointerEvents: "none", font: estilo.font, color: estilo.color, textAlign: estilo.textAlign,
   })
   return { copia, r }
@@ -345,8 +347,8 @@ function Corrente() {
       if (!semMovimento()) {
         salto.current = {
           botao: opcoesRef.current.querySelector(".certa").getBoundingClientRect(),
-          nome: copiaFixa(nomeRef.current),
-          capa: capaRef.current ? copiaFixa(capaRef.current) : null,
+          nome: copiaSolta(nomeRef.current),
+          capa: capaRef.current ? copiaSolta(capaRef.current) : null,
         }
       }
       setJogo({ ...jogo, corrente, atual, fase: "perguntando", escolha: null, prazo: Date.now() + TEMPO * 1000 })
@@ -571,6 +573,10 @@ main.cr { --escuro: #6f0b1b; --placa: #fff6e6; --tinta: #23090e; --luz: #ffcb3d;
   display: block; position: relative; width: 100%; max-width: none; margin: 0; padding: 0; min-height: calc(100dvh - 70px); overflow-x: clip;
   background: #640818; color: #fff; font: 18px/1.45 var(--fonte-corpo, sans-serif); }
 main.cr ~ footer { margin-top: 0 !important; }
+/* Celular: nada pode alargar a pagina, senao a tela desliza para os lados */
+main.cr ~ footer div { flex-wrap: wrap !important; }
+html, body, #root { overflow-x: clip; }
+main.cr { touch-action: pan-y pinch-zoom; }
 .cr::before { content: ""; position: absolute; inset: 0 0 auto; height: min(100%, 100dvh);
   background: radial-gradient(ellipse 95% 72% at 50% 34%, #dc2440 0%, #b9182f 42%, #8a0f22 74%, #640818 100%); }
 .cr *, .cr *::before, .cr *::after { box-sizing: border-box; min-width: 0; }
@@ -588,7 +594,7 @@ main.cr ~ footer { margin-top: 0 !important; }
 .cr-topo p { flex: none; text-align: right; font-weight: 600; line-height: 1.2; }
 .cr-topo p span { display: block; }
 .cr-topo b { display: inline-block; font: 400 30px/1 Anton, Impact, sans-serif; color: var(--luz); margin-right: 4px; }
-.cr-trilha { display: flex; align-items: center; overflow-x: auto; scrollbar-width: none; margin: 12px -18px 0; padding: 4px 18px; min-height: 46px; }
+.cr-trilha { touch-action: pan-x pan-y; display: flex; align-items: center; overflow-x: auto; scrollbar-width: none; margin: 12px -18px 0; padding: 4px 18px; min-height: 46px; }
 .cr-trilha::-webkit-scrollbar { display: none; }
 .cr-trilha span { flex: none; white-space: nowrap; padding: 5px 13px; border-radius: 99px; background: var(--escuro); font-size: 16px; }
 .cr-trilha span.m { background: var(--placa); color: var(--tinta); border-radius: 5px; font-weight: 600; }
