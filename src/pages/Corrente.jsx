@@ -1,6 +1,6 @@
 // src/pages/Corrente.jsx
 // Jogo Corrente dos Musicais: musical > artista > musical, ate o primeiro erro.
-// Joga sem login; o recorde fica no aparelho. Os musicais vem prontos da /api/corrente.
+// Joga sem login. O recorde e o maior entre o deste aparelho e o do ranking da conta. Os musicais vem prontos da /api/corrente.
 // O login so e pedido para entrar no ranking do mes, que quem grava e a /api/corrente.
 // As regras (quem entra, como as opcoes sao sorteadas) estao em src/jogo/motorCorrente.js.
 
@@ -226,11 +226,13 @@ function Corrente() {
   const [tentativa, setTentativa] = useState(0)
   // fase: "perguntando" | "acertou" | "errou" | "fim"
   const [jogo, setJogo] = useState(null)
-  const [recorde, setRecorde] = useState(lerRecorde)
+  const [recordeAparelho, setRecordeAparelho] = useState(lerRecorde)
   const [copiado, setCopiado] = useState("")
   // Ranking: marca = meus acertos registrados neste mes (null enquanto confere)
   const [usuario, setUsuario] = useState(null)
   const [marca, setMarca] = useState(0)
+  const [marcaGeral, setMarcaGeral] = useState(0) // a dos recordes de todos os tempos
+  const recorde = Math.max(recordeAparelho, marca || 0, marcaGeral)
   const [recusa, setRecusa] = useState(lerRecusa)
   const [enviando, setEnviando] = useState(false)
   const [erroRanking, setErroRanking] = useState("")
@@ -275,15 +277,16 @@ function Corrente() {
 
   const encerrar = useCallback((j) => {
     const n = j.corrente.length - 1, novo = n > recorde
-    if (novo) { setRecorde(n); gravarRecorde(n) }
+    if (n > recordeAparelho) { setRecordeAparelho(n); gravarRecorde(n) }
     setJogo({ ...j, fase: "fim", novo })
     window.scrollTo(0, 0)
-  }, [recorde])
+  }, [recorde, recordeAparelho])
 
   useEffect(() => onAuthStateChanged(auth, (u) => {
     setUsuario(u)
-    setMarca(u ? null : 0)
+    setMarca(u ? null : 0); setMarcaGeral(0)
     if (u) lerMinhaMarca(u.uid).then(setMarca).catch((e) => { console.error("Ranking da Corrente:", e); setMarca(0) })
+    if (u) lerMinhaMarca(u.uid, GERAL).then(setMarcaGeral).catch((e) => console.error("Recorde da Corrente:", e))
   }), [])
 
   const elosDoJogo = useCallback(
@@ -327,7 +330,7 @@ function Corrente() {
     try {
       await chamarRanking(usuario, { acao: "apagarMinhas" })
       naoConvidarAte(Math.max(recusa, marca || 0, jogo.corrente.length - 1))
-      setMarca(0)
+      setMarca(0); setMarcaGeral(0)
       setVersaoRanking((v) => v + 1)
     } catch (e) { setErroRanking(e.message) }
   }
@@ -508,7 +511,7 @@ function Corrente() {
             <div className="cr-total">
               <Contagem total={acertos} />
               <h2>{!erro ? "Você fechou a corrente!" : acertos === 0 ? "A corrente nem começou" : `${acertosTexto(acertos)} nesta corrente`}</h2>
-              <p>{novo ? "É o seu novo recorde." : recorde ? `Seu recorde é ${recorde}.` : ""}</p>
+              <p>{novo && acertos >= recorde ? "É o seu novo recorde." : recorde ? `Seu recorde é ${recorde}.` : ""}</p>
             </div>
             {convidar && (
               <div className="cr-convite">
