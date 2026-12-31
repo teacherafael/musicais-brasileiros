@@ -1,11 +1,13 @@
 // src/jogo/rankingCorrente.js
-// Ranking mensal da Corrente dos Musicais. O navegador so le; quem grava e a /api/corrente.
+// Rankings da Corrente dos Musicais: o do mes e os recordes de todos os tempos.
+// O navegador so le; quem grava e a /api/corrente.
 
 import { collection, doc, getCountFromServer, getDoc, getDocs, limit, orderBy, query, where } from "firebase/firestore"
 import { db } from "../firebase"
 
 export const MINIMO_RANKING = 6 // mesmo valor de api/corrente.js
-const NO_TOPO = 20
+export const GERAL = "geral"     // recordes: valem desde janeiro de 2027 (ver api/corrente.js)
+const NO_TOPO = 20, NO_TOPO_GERAL = 10
 
 // Mes no horario de Brasilia, ex.: "2026-12"
 export function mesAtual() {
@@ -15,23 +17,24 @@ export function mesAtual() {
 }
 export const nomeDoMes = () => new Date().toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", month: "long" })
 
-const participantes = () => collection(db, "correnteRanking", mesAtual(), "participantes")
+// quadro: um mes ("2027-01") ou GERAL
+const participantes = (quadro) => collection(db, "correnteRanking", quadro, "participantes")
 
-export async function lerMinhaMarca(uid) {
-  const snap = await getDoc(doc(participantes(), uid))
+export async function lerMinhaMarca(uid, quadro = mesAtual()) {
+  const snap = await getDoc(doc(participantes(quadro), uid))
   return snap.exists() ? snap.data().pontos || 0 : 0
 }
 
-// Os 20 primeiros. Empate: fica na frente quem fez antes.
-export async function lerRanking() {
-  const snap = await getDocs(query(participantes(), orderBy("pontos", "desc"), limit(NO_TOPO)))
+// Os 20 primeiros do mes ou os 10 maiores recordes. Empate: fica na frente quem fez antes.
+export async function lerRanking(quadro) {
+  const snap = await getDocs(query(participantes(quadro), orderBy("pontos", "desc"), limit(quadro === GERAL ? NO_TOPO_GERAL : NO_TOPO)))
   return snap.docs
     .map((d) => ({ uid: d.id, ...d.data() }))
     .sort((a, b) => b.pontos - a.pontos || (a.em?.toMillis?.() || 0) - (b.em?.toMillis?.() || 0))
 }
 
-export async function lerPosicao(pontos) {
-  const snap = await getCountFromServer(query(participantes(), where("pontos", ">", pontos)))
+export async function lerPosicao(pontos, quadro) {
+  const snap = await getCountFromServer(query(participantes(quadro), where("pontos", ">", pontos)))
   return snap.data().count + 1
 }
 

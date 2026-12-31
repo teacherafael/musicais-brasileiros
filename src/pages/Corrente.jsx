@@ -14,8 +14,8 @@ import { criarMotor, prepararDados } from "../jogo/motorCorrente"
 import { criarImagemDaCorrente } from "../jogo/imagemCorrente"
 import logoCard from "../assets/mcdb-logo-card.png"
 import {
-  MINIMO_RANKING, chamarRanking, dentroDeApp, gravarRecusa, guardarEspera, lerEspera,
-  lerMinhaMarca, lerPosicao, lerRanking, lerRecusa, limparEspera, nomeDoMes,
+  GERAL, MINIMO_RANKING, chamarRanking, dentroDeApp, gravarRecusa, guardarEspera, lerEspera,
+  lerMinhaMarca, lerPosicao, lerRanking, lerRecusa, limparEspera, mesAtual, nomeDoMes,
 } from "../jogo/rankingCorrente"
 
 const TEMPO = 20 // segundos por pergunta, a partir da segunda
@@ -108,30 +108,46 @@ function Avatar({ nome, foto }) {
     : <span aria-hidden="true">{(nome || "?").charAt(0).toUpperCase()}</span>
 }
 
-function Ranking({ usuario, marca, aoSair }) {
-  const [lista, setLista] = useState(null)
-  const [posicao, setPosicao] = useState(0)
+// versao muda quando a pessoa registra uma marca ou sai, para reler as listas
+function Ranking({ usuario, versao, aoSair }) {
+  const [mes] = useState(mesAtual)
+  const [quadro, setQuadro] = useState(mes)
+  const [dados, setDados] = useState(null) // { quadro, lista, minha, posicao }
   const [falha, setFalha] = useState(false)
   const caixa = useRef(null)
   const uid = usuario?.uid
   useEffect(() => { caixa.current.scrollIntoView({ block: "start" }) }, [])
   useEffect(() => {
     let ativo = true
-    lerRanking().then(async (l) => {
-      const p = marca && !l.some((x) => x.uid === uid) ? await lerPosicao(marca) : 0
-      if (ativo) { setLista(l); setPosicao(p); setFalha(false) }
-    }).catch((e) => { console.error("Ranking da Corrente:", e); if (ativo) setFalha(true) })
+    async function carregar() {
+      const lista = await lerRanking(quadro)
+      const eu = lista.find((l) => l.uid === uid)
+      const minha = eu ? eu.pontos : uid ? await lerMinhaMarca(uid, quadro) : 0
+      const posicao = minha && !eu ? await lerPosicao(minha, quadro) : 0
+      if (ativo) { setDados({ quadro, lista, minha, posicao }); setFalha(false) }
+    }
+    carregar().catch((e) => { console.error("Ranking da Corrente:", e); if (ativo) setFalha(true) })
     return () => { ativo = false }
-  }, [uid, marca])
+  }, [quadro, uid, versao])
+
+  const nomeMes = nomeDoMes()
+  const pronto = dados?.quadro === quadro ? dados : null
+  const vazio = quadro !== GERAL ? "Ninguém entrou neste mês ainda. O primeiro lugar está vago."
+    : mes < "2027-01" ? "Os recordes começam a valer em 1º de janeiro."
+    : "Nenhum recorde ainda. O primeiro lugar está vago."
   return (
     <div className="cr-ranking" ref={caixa}>
-      <h2>Ranking de {nomeDoMes()}</h2>
+      <h2>Ranking</h2>
+      <div className="cr-abas" role="group" aria-label="Escolha o ranking">
+        <button aria-pressed={quadro === mes} onClick={() => setQuadro(mes)}>{nomeMes.charAt(0).toUpperCase() + nomeMes.slice(1)}</button>
+        <button aria-pressed={quadro === GERAL} onClick={() => setQuadro(GERAL)}>Recordes</button>
+      </div>
       {falha ? <p>Não consegui carregar o ranking agora.</p>
-        : !lista ? <p>Carregando o ranking...</p>
-        : lista.length === 0 ? <p>Ninguém entrou neste mês ainda. O primeiro lugar está vago.</p>
+        : !pronto ? <p>Carregando o ranking...</p>
+        : pronto.lista.length === 0 ? <p>{vazio}</p>
         : (
           <ol>
-            {lista.map((l, i) => (
+            {pronto.lista.map((l, i) => (
               <li key={l.uid} className={l.uid === uid ? "eu" : ""}>
                 <b>{i + 1}</b>
                 <Link to={`/perfil/${l.uid}`} target="_blank"><Avatar nome={l.nome} foto={l.foto} /><em>{l.nome}</em></Link>
@@ -140,8 +156,8 @@ function Ranking({ usuario, marca, aoSair }) {
             ))}
           </ol>
         )}
-      {posicao > 0 && <p>Você está em {posicao}º lugar, com {marca} acertos.</p>}
-      {marca > 0 && <button className="cr-discreto" onClick={aoSair}>Sair do ranking</button>}
+      {pronto?.posicao > 0 && <p>Você está em {pronto.posicao}º lugar, com {pronto.minha} acertos.</p>}
+      {pronto?.minha > 0 && <button className="cr-discreto" onClick={aoSair}>Sair do ranking</button>}
     </div>
   )
 }
@@ -219,6 +235,7 @@ function Corrente() {
   const [enviando, setEnviando] = useState(false)
   const [erroRanking, setErroRanking] = useState("")
   const [verRanking, setVerRanking] = useState(false)
+  const [versaoRanking, setVersaoRanking] = useState(0)
   const querEntrar = useRef(false) // clicou em "Entrar no ranking" e esta fazendo login
   const raiz = useRef(null), nomeRef = useRef(null), capaRef = useRef(null), trilhaRef = useRef(null), opcoesRef = useRef(null), placarRef = useRef(null)
   const salto = useRef(null)
@@ -281,6 +298,7 @@ function Corrente() {
       const { pontos } = await chamarRanking(usuario, { acao: "registrar", elos: elosDoJogo() })
       limparEspera()
       setMarca(pontos)
+      setVersaoRanking((v) => v + 1)
       setVerRanking(true)
     } catch (e) { setErroRanking(e.message) }
     setEnviando(false)
@@ -305,11 +323,12 @@ function Corrente() {
   }
 
   async function sairDoRanking() {
-    if (!window.confirm("Sair do ranking? Seu nome e sua marca deixam de aparecer.")) return
+    if (!window.confirm("Sair do ranking? Seu nome e suas marcas deixam de aparecer, no mês e nos recordes.")) return
     try {
       await chamarRanking(usuario, { acao: "apagarMinhas" })
       naoConvidarAte(Math.max(recusa, marca || 0, jogo.corrente.length - 1))
       setMarca(0)
+      setVersaoRanking((v) => v + 1)
     } catch (e) { setErroRanking(e.message) }
   }
 
@@ -335,7 +354,7 @@ function Corrente() {
   // A resposta certa sobe ate o titulo, e o titulo antigo vira um elo da trilha
   const passo = jogo?.fase === "fim" ? -1 : jogo?.corrente.length
   useLayoutEffect(() => {
-    if (!passo || passo < 0) return
+    if (!passo || passo < 2) return // na primeira pergunta ainda nao ha trilha
     trilhaRef.current.scrollLeft = 1e6
     const s = salto.current
     salto.current = null
@@ -432,11 +451,22 @@ function Corrente() {
           </p>
         </div>
 
-        {fase !== "fim" ? (
+        {fase !== "fim" && verRanking ? (
+          <section className="cr-fim">
+            <Ranking usuario={usuario} versao={versaoRanking} aoSair={sairDoRanking} />
+            {erroRanking && <p className="cr-aviso" role="alert">{erroRanking}</p>}
+            <button className="cr-principal" onClick={() => { setVerRanking(false); setErroRanking(""); window.scrollTo(0, 0) }}>Jogar</button>
+          </section>
+        ) : fase !== "fim" ? (
           <>
-            <div className="cr-trilha" ref={trilhaRef} aria-label="Corrente até aqui">
-              {corrente.slice(0, -1).map((e, k) => <span key={k} className={e.t}>{nomeDe(e.t, e.i)}</span>).slice(-12)}
-            </div>
+            {/* So na primeira pergunta, que nao tem relogio, da para parar e ver o ranking */}
+            {corrente.length === 1 ? (
+              <div className="cr-entrada">{fase === "perguntando" && <button onClick={() => setVerRanking(true)}>Ver ranking</button>}</div>
+            ) : (
+              <div className="cr-trilha" ref={trilhaRef} aria-label="Corrente até aqui">
+                {corrente.slice(0, -1).map((e, k) => <span key={k} className={e.t}>{nomeDe(e.t, e.i)}</span>).slice(-12)}
+              </div>
+            )}
             <section className="cr-jogo">
               <div className={`cr-placa ${musical ? "com-capa" : ""}`}>
                 {musical && <Cartaz key={elo.i} musical={musical} refCartaz={capaRef} className="cr-capa" />}
@@ -505,11 +535,11 @@ function Corrente() {
                   musicais={corrente.filter((e) => e.t === "m").map((e) => ({ titulo: motor.musicais[e.i].titulo, capa: miniatura(motor.musicais[e.i].capa) }))}
                 />
               )}
-              {!verRanking && <button onClick={() => setVerRanking(true)}>Ver ranking do mês</button>}
+              {!verRanking && <button onClick={() => setVerRanking(true)}>Ver ranking</button>}
               <button onClick={copiar}>{copiado || "Copiar resultado"}</button>
               {erro?.musical && <a href={`/musical/${erro.musical}`} target="_blank" rel="noopener">Acho que eu acertei: ver o elenco</a>}
             </div>
-            {verRanking && <Ranking usuario={usuario} marca={marca || 0} aoSair={sairDoRanking} />}
+            {verRanking && <Ranking usuario={usuario} versao={versaoRanking} aoSair={sairDoRanking} />}
             {/* Cada linha: um cartaz e, do outro lado, o artista que leva ao proximo */}
             <ol className="cr-lista">
               {corrente.filter((e) => e.t === "m").map((e, k) => {
@@ -562,6 +592,8 @@ main.cr ~ footer { margin-top: 0 !important; }
 .cr-trilha span + span { margin-left: 20px; position: relative; }
 .cr-trilha span + span::before { content: ""; position: absolute; right: 100%; top: 50%; width: 20px; height: 4px; margin-top: -2px; background: var(--luz); }
 
+.cr-entrada { display: flex; justify-content: center; margin-top: 12px; min-height: 46px; }
+.cr .cr-entrada button { min-height: 44px; padding: 6px 22px; border: 2px solid var(--luz); border-radius: 8px; background: none; color: #fff; font-size: 18px; font-weight: 700; }
 .cr-jogo { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 20px; padding-top: 12px; }
 .cr-placa { min-height: 176px; display: grid; align-items: center; justify-content: center; text-align: center; }
 .cr-placa h2 { font-size: clamp(42px, 12.5vw, 72px); overflow-wrap: break-word; }
@@ -609,6 +641,9 @@ main.cr ~ footer { margin-top: 0 !important; }
 .cr-discreto { background: none; color: inherit; font-size: 18px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
 .cr-ranking { display: grid; gap: 12px; scroll-margin-top: 90px; }
 .cr-ranking h2 { font-size: 32px; }
+.cr-abas { display: grid; grid-template-columns: 1fr 1fr; background: var(--escuro); border-radius: 10px; padding: 4px; }
+.cr-abas button { min-height: 46px; background: none; color: #fff; border-radius: 7px; font-size: 19px; font-weight: 700; }
+.cr-abas button[aria-pressed="true"] { background: var(--placa); color: var(--tinta); }
 .cr-ranking ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .cr-ranking li { display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 10px; background: var(--escuro); border-radius: 8px; padding: 8px 16px; }
 .cr-ranking li b { font: 400 24px/1.2 Anton, Impact, sans-serif; color: var(--luz); }
@@ -635,6 +670,7 @@ main.cr ~ footer { margin-top: 0 !important; }
 @media (max-width: 600px) {
   .cr-dentro { padding-top: 10px; padding-bottom: 18px; }
   .cr-trilha { margin-top: 4px; min-height: 42px; }
+  .cr-entrada { margin-top: 8px; }
   .cr-jogo { gap: 13px; padding-top: 4px; }
   .cr-placa { min-height: 158px; }
   .cr-capa { width: 116px; }

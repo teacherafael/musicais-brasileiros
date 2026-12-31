@@ -1,5 +1,5 @@
 // api/corrente.js
-// Jogo Corrente dos Musicais: dados do jogo (GET) e ranking mensal (POST).
+// Jogo Corrente dos Musicais: dados do jogo (GET) e ranking do mês e recordes (POST).
 //
 // GET: devolve só os musicais e elencos que entram no jogo, já prontos. É bem mais
 // leve que o índice da Home, e a Vercel guarda a resposta por 1 hora. Por isso, um
@@ -14,6 +14,11 @@
 const { FieldValue } = require("firebase-admin/firestore");
 const { db, auth } = require("./_firebaseAdmin");
 const ALIASES = require("../src/aliases.json");
+
+// Recordes de todos os tempos: ficam no mesmo formato dos meses, com o id "geral".
+// Só contam as marcas feitas a partir deste mês (dezembro de 2026 foi teste).
+const GERAL = "geral";
+const INICIO_RECORDES = "2027-01";
 
 const MINIMO = 6; // mesmo valor de src/jogo/rankingCorrente.js
 
@@ -69,23 +74,28 @@ async function registrar(usuario, corpo, res) {
   const dados = usuarioSnap.exists ? usuarioSnap.data() : {};
   if (dados.banido === true) return erro(res, 403, "Esta conta não pode participar do ranking.");
 
-  const ref = db().collection("correnteRanking").doc(mesAtual()).collection("participantes").doc(usuario.uid);
+  const mes = mesAtual();
+  const refDe = (quadro) => db().collection("correnteRanking").doc(quadro).collection("participantes").doc(usuario.uid);
+  const refMes = refDe(mes), refGeral = refDe(GERAL);
   const melhor = await db().runTransaction(async (t) => {
-    const atual = await t.get(ref);
-    const anterior = atual.exists ? atual.get("pontos") || 0 : 0;
-    if (pontos <= anterior) return anterior;
-    t.set(ref, {
+    const pontosDe = (s) => (s.exists ? s.get("pontos") || 0 : 0);
+    const noMes = pontosDe(await t.get(refMes));
+    const noGeral = pontosDe(await t.get(refGeral));
+    const registro = {
       pontos,
       nome: dados.nomeCustom || dados.nome || usuario.name || "Anônimo",
       foto: dados.fotoCustom || dados.foto || usuario.picture || "",
       em: FieldValue.serverTimestamp(),
-    });
+    };
+    if (mes >= INICIO_RECORDES && pontos > noGeral) t.set(refGeral, registro);
+    if (pontos <= noMes) return noMes;
+    t.set(refMes, registro);
     return pontos;
   });
   return res.status(200).json({ ok: true, pontos: melhor });
 }
 
-// Sai do ranking em todos os meses. Usada também na exclusão de conta (LGPD).
+// Sai de todos os meses e dos recordes. Usada também na exclusão de conta (LGPD).
 async function apagarMinhas(usuario, res) {
   // listDocuments() traz os meses mesmo sem documento próprio (só com a subcoleção)
   const meses = await db().collection("correnteRanking").listDocuments();
