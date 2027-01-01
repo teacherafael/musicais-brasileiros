@@ -2,7 +2,7 @@
 // Regras do jogo Corrente dos Musicais. Nao le o banco e nao desenha nada:
 // recebe os itens do indice da Home e devolve as perguntas.
 
-const QUANTOS = 156      // quantos musicais entram, dos mais vistos para os menos vistos
+const QUANTOS = 163      // quantos musicais entram, dos mais vistos para os menos vistos
 
 // O id e o fim do endereco da pagina: mcdb.musicalcast.com.br/musical/ID
 // Nunca entram, mesmo entre os mais vistos:
@@ -11,6 +11,9 @@ const FORA_DO_JOGO = [
   "chato",             // Chatô e os Diários Associados
   "o-filho-prodigo",
   "80-a-decada-do-vale-tudo--docmusical",
+  "mundareu-de-mim",
+  "disney-princesa-o-espetaculo",
+  "alem-do-ar",
 ]
 // Sempre entram, mesmo fora dos mais vistos (ocupam vagas dentro dos QUANTOS):
 const SEMPRE_NO_JOGO = [
@@ -24,9 +27,23 @@ const SEMPRE_NO_JOGO = [
   "o-diabo-veste-prada---um-novo-musical",
   "evita-2011",
   "nas-alturas",
+  "a-madrinha-embriagada",
+  "cats",
+  "on-your-feet---a-historia-de-emilio--gloria-estefan",
+  "forever-young",
+  "miss-saigon",
+  "os-produtores-2018",
+  "godspell-2016",
+  "nautopia",
+  "meu-amigo-charlie-brown-2010",
+  "a-era-do-rock",
+  "aZya5bmxpwie7FmtNhxM", // Rocky Horror Show (2016)
 ]
 // Montagens da mesma obra com titulos diferentes: uma nunca e opcao errada da outra
 const MESMA_OBRA = { "evita open air": "evita" }
+// Grafias que parecem ser da mesma pessoa e que a comparacao automatica nao pega.
+// Uma nunca e opcao errada da outra. So minusculas, sem acento.
+const MESMA_PESSOA = [["baccic", "cleto bacic"], ["paty athayde", "patricia athayde"]]
 
 const normalizar = (texto) =>
   String(texto || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
@@ -72,13 +89,14 @@ function paresParecidos(nomes) {
   const pares = []
   for (let i = 0; i < n.length; i++) {
     for (let j = i + 1; j < n.length; j++) {
-      if (n[i][0] !== n[j][0] && !partes[i].some((p) => partes[j].includes(p))) continue
+      if (n[i][0] !== n[j][0] && !partes[i].some((p) => partes[j].includes(p)) && !MESMA_PESSOA.some((p) => p.includes(n[i]) && p.includes(n[j]))) continue
       const a = partes[i], b = partes[j]
       if (!a.length || !b.length) continue
       const contido = a.every((p) => b.includes(p)) || b.every((p) => a.includes(p))
       const apelido = a.length > 1 && b.length > 1 && a.at(-1) === b.at(-1) && (a[0].startsWith(b[0]) || b[0].startsWith(a[0]))
       const letras = () => Math.min(n[i].length, n[j].length) >= 8 && Math.abs(n[i].length - n[j].length) <= 3 && n[i][0] === n[j][0] && distancia(n[i], n[j]) <= 3
-      if (contido || apelido || letras()) pares.push([i, j])
+      const avisado = MESMA_PESSOA.some((p) => p.includes(n[i]) && p.includes(n[j]))
+      if (avisado || contido || apelido || letras()) pares.push([i, j])
     }
   }
   return pares

@@ -480,7 +480,7 @@ function Corrente() {
                   {musical && <p>{[...sub, musical.ano].join(", ")}</p>}
                 </div>
               </div>
-              <p className="cr-pede">{musical ? `Quem ${musical.ano > new Date().getFullYear() ? "está" : "esteve"} no elenco deste musical?` : "Qual destes musicais tem esse artista no elenco?"}</p>
+              <p className="cr-pede">{musical ? `Quem ${musical.ano >= new Date().getFullYear() ? "está" : "esteve"} no elenco deste musical?` : "Qual destes musicais tem esse artista no elenco?"}</p>
               {prazo
                 ? fase === "perguntando"
                   ? <Relogio key={prazo} prazo={prazo} aoAcabar={() => responder(null)} />
