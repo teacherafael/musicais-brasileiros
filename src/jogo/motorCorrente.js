@@ -49,6 +49,9 @@ const MESMA_PESSOA = [["baccic", "cleto bacic"], ["paty athayde", "patricia atha
 // DESCANSO: chance de quem apareceu nas ultimas partidas (1 = normal, 0.1 = bem menor).
 const FREIO = 1
 const DESCANSO = 0.15
+// ENSEMBLE: chance de quem nunca esta entre os primeiros do elenco (1 = igual a um protagonista, 0.1 = bem menor).
+const ENSEMBLE = 0.1
+const PRIMEIROS = 8       // quantos nomes do alto do elenco contam como papel de destaque
 
 const normalizar = (texto) =>
   String(texto || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
@@ -153,18 +156,34 @@ export function criarMotor({ artistas, musicais, pares }, sorte = Math.random) {
   const fez = artistas.map(() => [])
   // Destaque: quem abre a lista do elenco costuma ter papel principal
   const destaque = artistas.map(() => 0)
-  musicais.forEach((m, i) => m.elenco.forEach((a, pos) => {
-    fez[a].push(i)
-    destaque[a] += Math.max(0, 1 - pos / 12)
-  }))
+  const noAlto = artistas.map(() => 0), contados = artistas.map(() => 0)
+  musicais.forEach((m, i) => {
+    // Elenco em ordem alfabetica nao diz quem e protagonista: fica fora da conta
+    const nomes = m.elenco.map((a) => normalizar(artistas[a]))
+    const emOrdem = nomes.filter((nome, p) => p && nome >= nomes[p - 1]).length
+    const alfabetico = nomes.length >= 8 && emOrdem / (nomes.length - 1) >= 0.85
+    m.elenco.forEach((a, pos) => {
+      fez[a].push(i)
+      destaque[a] += alfabetico ? 0.3 : Math.max(0, 1 - pos / 12)
+      if (alfabetico) return
+      contados[a]++
+      if (pos < PRIMEIROS) noAlto[a]++
+    })
+  })
+  // 1 para quem esta no alto em metade ou mais dos elencos; cai ate ENSEMBLE para quem nunca esta
+  const papel = artistas.map((_, a) => {
+    const parte = contados[a] ? Math.min(1, (2 * noAlto[a]) / contados[a]) : 0.5
+    return ENSEMBLE + (1 - ENSEMBLE) * parte
+  })
   // Nomes parecidos podem ser a mesma pessoa: nunca entram como resposta errada
   const parecidos = artistas.map((_, i) => [i])
   pares.forEach(([a, b]) => { parecidos[a].push(b); parecidos[b].push(a) })
   const obrasDe = artistas.map((_, a) => new Set(parecidos[a].flatMap((p) => fez[p].map((m) => musicais[m].obra))))
 
   // Rodizio: quem fez muitos musicais do jogo, ou apareceu nas ultimas partidas, tem menos chance.
+  // Quem so faz ensemble tambem (papel).
   let vistosA = new Set(), vistosM = new Set()
-  const pesoA = (a) => (vistosA.has(a) ? DESCANSO : 1) / fez[a].length ** FREIO
+  const pesoA = (a) => papel[a] * (vistosA.has(a) ? DESCANSO : 1) / fez[a].length ** FREIO
   const pesoM = (m) => (vistosM.has(m) ? DESCANSO : 1)
   // recentes = ids de musicais e nomes de artistas das ultimas partidas
   function lembrar(recentes) {
