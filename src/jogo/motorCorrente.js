@@ -45,6 +45,11 @@ const MESMA_OBRA = { "evita open air": "evita" }
 // Uma nunca e opcao errada da outra. So minusculas, sem acento.
 const MESMA_PESSOA = [["baccic", "cleto bacic"], ["paty athayde", "patricia athayde"]]
 
+// Rodizio dos artistas. FREIO: 0 desliga; quanto maior, menos aparecem os que fizeram muitos musicais.
+// DESCANSO: chance de quem apareceu nas ultimas partidas (1 = normal, 0.1 = bem menor).
+const FREIO = 1
+const DESCANSO = 0.15
+
 const normalizar = (texto) =>
   String(texto || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
     .replace(/[´`’‘]/g, "'").replace(/\s+/g, " ").trim()
@@ -157,7 +162,21 @@ export function criarMotor({ artistas, musicais, pares }, sorte = Math.random) {
   pares.forEach(([a, b]) => { parecidos[a].push(b); parecidos[b].push(a) })
   const obrasDe = artistas.map((_, a) => new Set(parecidos[a].flatMap((p) => fez[p].map((m) => musicais[m].obra))))
 
-  const sortear = (l) => l[Math.floor(sorte() * l.length)]
+  // Rodizio: quem fez muitos musicais do jogo, ou apareceu nas ultimas partidas, tem menos chance.
+  let vistosA = new Set(), vistosM = new Set()
+  const pesoA = (a) => (vistosA.has(a) ? DESCANSO : 1) / fez[a].length ** FREIO
+  const pesoM = (m) => (vistosM.has(m) ? DESCANSO : 1)
+  // recentes = ids de musicais e nomes de artistas das ultimas partidas
+  function lembrar(recentes) {
+    const r = new Set(recentes)
+    vistosA = new Set(artistas.flatMap((nome, a) => (r.has(nome) ? [a] : [])))
+    vistosM = new Set(musicais.flatMap((m, i) => (r.has(m.id) ? [i] : [])))
+  }
+
+  // Ordem sorteada em que o peso maior tende a vir antes
+  const embaralharPor = (lista, peso) =>
+    lista.map((x) => [x, -Math.log(1 - sorte()) / peso(x)]).sort((x, y) => x[1] - y[1]).map(([x]) => x)
+  const sortear = (lista, peso) => embaralharPor(lista, peso)[0]
   const misturar = (lista) => {
     const l = [...lista]
     for (let i = l.length - 1; i > 0; i--) {
@@ -171,9 +190,9 @@ export function criarMotor({ artistas, musicais, pares }, sorte = Math.random) {
   const saidas = (m, usadosM, usadosA) => musicais[m].elenco.filter((a) =>
     !usadosA.has(a) && fez[a].some((x) => x !== m && !usadosM.has(x)))
 
-  function duasErradas(grupos, conflita) {
+  function duasErradas(grupos, peso, conflita) {
     const r = []
-    for (const g of grupos) for (const x of misturar(g)) {
+    for (const g of grupos) for (const x of embaralharPor(g, peso)) {
       if (r.length === 2) return r
       if (!r.includes(x) && !r.some((y) => conflita(x, y))) r.push(x)
     }
@@ -191,13 +210,13 @@ export function criarMotor({ artistas, musicais, pares }, sorte = Math.random) {
       const m = musicais[atual.i]
       const cand = saidas(atual.i, usadosM, usadosA).sort((a, b) => destaque[b] - destaque[a])
       if (!cand.length) return null
-      const certa = sortear(cand.slice(0, n < 6 ? 4 : n < 14 ? 10 : cand.length))
+      const certa = sortear(cand.slice(0, n < 6 ? 6 : n < 14 ? 12 : cand.length), pesoA)
       const d = destaque[certa]
       const ok = artistas.map((_, a) => a).filter((a) =>
         fez[a].length > 1 && !usadosA.has(a) && !obrasDe[a].has(m.obra) && !parecidos[certa].includes(a))
       const nivel = (a) => Math.abs(destaque[a] - d) <= Math.max(0.3, d * 0.35)
       const epoca = (a) => fez[a].some((x) => Math.abs(musicais[x].ano - m.ano) <= 2)
-      const erradas = duasErradas([ok.filter((a) => nivel(a) && (n < 6 || epoca(a))), ok.filter(nivel), ok], (x, y) => parecidos[x].includes(y))
+      const erradas = duasErradas([ok.filter((a) => nivel(a) && (n < 6 || epoca(a))), ok.filter(nivel), ok], pesoA, (x, y) => parecidos[x].includes(y))
       return { t: "a", certa, opcoes: misturar([certa, ...erradas]) }
     }
 
@@ -206,16 +225,16 @@ export function criarMotor({ artistas, musicais, pares }, sorte = Math.random) {
     if (!novos.length) return null
     const seguem = novos.filter((x) => saidas(x, new Set([...usadosM, x]), usadosA).length)
     const cand = (seguem.length ? seguem : novos).sort((x, y) => x - y)
-    const certa = sortear(cand.slice(0, n < 6 ? 4 : n < 14 ? 7 : cand.length))
+    const certa = sortear(cand.slice(0, n < 6 ? 5 : n < 14 ? 8 : cand.length), pesoM)
     const ok = musicais.map((_, x) => x).filter((x) =>
       !usadosM.has(x) && !obrasDe[a].has(musicais[x].obra) && musicais[x].obra !== musicais[certa].obra)
     const perto = (x) => Math.abs(musicais[x].ano - musicais[certa].ano) <= 3
-    const erradas = duasErradas([ok.filter((x) => (n < 6 ? x < 60 : perto(x))), ok], (x, y) => musicais[x].obra === musicais[y].obra)
+    const erradas = duasErradas([ok.filter((x) => (n < 6 ? x < 60 : perto(x))), ok], pesoM, (x, y) => musicais[x].obra === musicais[y].obra)
     return { t: "m", certa, opcoes: misturar([certa, ...erradas]) }
   }
 
-  const inicio = () => ({ t: "m", i: Math.floor(sorte() * Math.min(40, musicais.length)) })
-  return { artistas, musicais, parecidos, pergunta, inicio }
+  const inicio = () => ({ t: "m", i: sortear(musicais.slice(0, 50).map((_, i) => i), pesoM) })
+  return { artistas, musicais, parecidos, pergunta, inicio, lembrar }
 }
 
 // Usada pelo servidor (api/corrente.js) antes de gravar no ranking.

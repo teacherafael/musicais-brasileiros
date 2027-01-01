@@ -27,6 +27,10 @@ const miniatura = (url) => (url || "").replace("-800.webp", "-400.webp")
 const acertosTexto = (n) => (n === 1 ? "acerto" : "acertos")
 const lerRecorde = () => { try { return Number(localStorage.getItem(CHAVE_RECORDE)) || 0 } catch { return 0 } }
 const gravarRecorde = (n) => { try { localStorage.setItem(CHAVE_RECORDE, String(n)) } catch { /* sem armazenamento, vale so nesta visita */ } }
+// Quem apareceu nas ultimas partidas deste aparelho: o motor da menos chance a eles
+const CHAVE_RECENTES = "corrente-mcdb-recentes", QUANTOS_RECENTES = 120
+const lerRecentes = () => { try { const l = JSON.parse(localStorage.getItem(CHAVE_RECENTES)); return Array.isArray(l) ? l : [] } catch { return [] } }
+const gravarRecentes = (nomes) => { try { localStorage.setItem(CHAVE_RECENTES, JSON.stringify([...nomes, ...lerRecentes()].slice(0, QUANTOS_RECENTES))) } catch { /* segue sem lembrar */ } }
 
 // Dados do jogo pela /api/corrente, que e leve e fica guardada na Vercel.
 // Se ela falhar (ou no localhost, onde a /api nao existe), usa o indice da Home.
@@ -245,6 +249,7 @@ function Corrente() {
   const salto = useRef(null)
 
   const comecar = useCallback((m) => {
+    m.lembrar(lerRecentes())
     const corrente = [m.inicio()]
     querEntrar.current = false
     limparEspera()
@@ -280,9 +285,10 @@ function Corrente() {
   const encerrar = useCallback((j) => {
     const n = j.corrente.length - 1, novo = n > recorde
     if (n > recordeAparelho) { setRecordeAparelho(n); gravarRecorde(n) }
+    gravarRecentes(j.corrente.map((e) => (e.t === "m" ? motor.musicais[e.i].id : motor.artistas[e.i])))
     setJogo({ ...j, fase: "fim", novo })
     window.scrollTo(0, 0)
-  }, [recorde, recordeAparelho])
+  }, [recorde, recordeAparelho, motor])
 
   useEffect(() => onAuthStateChanged(auth, (u) => {
     setUsuario(u)
