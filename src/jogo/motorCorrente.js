@@ -2,7 +2,7 @@
 // Regras do jogo Corrente dos Musicais. Nao le o banco e nao desenha nada:
 // recebe os itens do indice da Home e devolve as perguntas.
 
-const QUANTOS = 163      // quantos musicais entram, dos mais vistos para os menos vistos
+const QUANTOS = 166      // quantos musicais entram, dos mais vistos para os menos vistos
 
 // O id e o fim do endereco da pagina: mcdb.musicalcast.com.br/musical/ID
 // Nunca entram, mesmo entre os mais vistos:
@@ -14,6 +14,10 @@ const FORA_DO_JOGO = [
   "mundareu-de-mim",
   "disney-princesa-o-espetaculo",
   "alem-do-ar",
+  "flashdance",
+  "o-adoravel-trapalhao",
+  "rodger--hammersteins-cinderella",
+  "domingo-no-parque---o-musical",
 ]
 // Sempre entram, mesmo fora dos mais vistos (ocupam vagas dentro dos QUANTOS):
 const SEMPRE_NO_JOGO = [
@@ -38,6 +42,13 @@ const SEMPRE_NO_JOGO = [
   "meu-amigo-charlie-brown-2010",
   "a-era-do-rock",
   "aZya5bmxpwie7FmtNhxM", // Rocky Horror Show (2016)
+  "into-the-woods---caminhos-da-floresta",
+  "epifania---uma-fabula-moderna",
+  "territorio-do-amor",
+  "chicago-2004",
+  "my-fair-lady-2016",
+  "jesus-cristo-superstar-2014",
+  "UkSu6LEhISkzknlQtwNS", // Gypsy (2010)
 ]
 // Montagens da mesma obra com titulos diferentes: uma nunca e opcao errada da outra
 const MESMA_OBRA = { "evita open air": "evita" }
