@@ -18,6 +18,7 @@ const FORA_DO_JOGO = [
   "o-adoravel-trapalhao",
   "rodger--hammersteins-cinderella",
   "domingo-no-parque---o-musical",
+  "grease-2022",
 ]
 // Sempre entram, mesmo fora dos mais vistos (ocupam vagas dentro dos QUANTOS):
 const SEMPRE_NO_JOGO = [
@@ -49,6 +50,7 @@ const SEMPRE_NO_JOGO = [
   "my-fair-lady-2016",
   "jesus-cristo-superstar-2014",
   "UkSu6LEhISkzknlQtwNS", // Gypsy (2010)
+  "grease-2003",
 ]
 // Montagens da mesma obra com titulos diferentes: uma nunca e opcao errada da outra
 const MESMA_OBRA = { "evita open air": "evita" }
